@@ -53,7 +53,7 @@ if (!app.requestSingleInstanceLock()) {
 function fatal(err) {
   logger.error('fatal startup error', err);
   dialog.showErrorBox(
-    'RETRO PERSONAL DESKTOP',
+    '내 메모장',
     `앱을 시작하지 못했습니다.\n\n${err && err.code ? err.message : '데이터 파일을 열 수 없습니다.'}\n\n로그: ${logger.file}`
   );
   app.exit(1);
@@ -120,7 +120,7 @@ function createWindow() {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    title: 'Retro Personal Desktop',
+    title: '내 메모장',
     icon: ICON,
     backgroundColor: colors.color,
     titleBarStyle: 'hidden',
@@ -152,10 +152,10 @@ function createWindow() {
   wc.on('will-prevent-unload', (event) => {
     const choice = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning',
-      title: 'RETRO PERSONAL DESKTOP',
-      message: '저장하지 않은 내용이 있습니다.',
-      detail: '지금 닫으면 저장하지 않은 변경 내용이 사라집니다.',
-      buttons: ['저장하지 않고 닫기', '취소'],
+      title: '내 메모장',
+      message: '아직 저장되지 않은 내용이 있습니다.',
+      detail: '취소를 누르면 창이 그대로 남고, 메모와 일기는 곧 자동으로 저장됩니다. 그냥 닫으면 저장되지 않은 내용은 사라집니다.',
+      buttons: ['그냥 닫기', '취소'],
       defaultId: 1,
       cancelId: 1,
       noLink: true,

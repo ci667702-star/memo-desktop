@@ -40,7 +40,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
       title: '데이터 백업',
       defaultPath: path.join(app.getPath('documents'), `retro-desktop-backup-${stamp()}.rpdb`),
       buttonLabel: '백업 저장',
-      filters: [{ name: 'Retro Desktop 백업', extensions: ['rpdb'] }],
+      filters: [{ name: '내 메모장 백업', extensions: ['rpdb'] }],
     });
     if (result.canceled || !result.filePath) return { canceled: true };
     let target = result.filePath;
@@ -58,7 +58,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
       title: '복원할 백업 파일 선택',
       properties: ['openFile'],
       filters: [
-        { name: 'Retro Desktop 백업', extensions: ['rpdb', 'db', 'sqlite'] },
+        { name: '내 메모장 백업', extensions: ['rpdb', 'db', 'sqlite'] },
         { name: '모든 파일', extensions: ['*'] },
       ],
     });
@@ -91,7 +91,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
   });
 
   handle('system:info', () => ({
-    appName: 'RETRO PERSONAL DESKTOP',
+    appName: '내 메모장',
     appVersion: app.getVersion(),
     electron: process.versions.electron,
     chrome: process.versions.chrome,

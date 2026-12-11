@@ -1,8 +1,8 @@
 {
   "name": "retro-personal-desktop",
   "productName": "Retro Personal Desktop",
-  "version": "1.0.0",
-  "description": "RETRO PERSONAL DESKTOP — 나만의 디지털 비밀 아지트. Memo, todo, diary and archive in one retro desktop app.",
+  "version": "1.1.0",
+  "description": "내 메모장 — 메모, 할 일, 일기를 한 창에 모은 Windows 데스크톱 앱 (창 잠금, 비밀 메모 암호화, 자동 저장)",
   "author": {
     "name": "Retro Personal Desktop"
   },
