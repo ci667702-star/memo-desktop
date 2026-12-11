@@ -12,6 +12,7 @@ const { registerMemoIpc } = require('./ipc/memo.ipc');
 const { registerTodoIpc } = require('./ipc/todo.ipc');
 const { registerDiaryIpc } = require('./ipc/diary.ipc');
 const { registerSettingsIpc } = require('./ipc/settings.ipc');
+const { registerAppIpc, ALLOWED_WHILE_LOCKED } = require('./ipc/app.ipc');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || null;
 const IS_DEV = !app.isPackaged && Boolean(DEV_URL);
@@ -77,7 +78,7 @@ function start() {
   ctx = createContext({
     dbPath: paths.dbPath,
     backupDir: paths.backupDir,
-    onAutoLock: () => mainWindow && mainWindow.webContents.send('vault:locked', { reason: 'idle' }),
+    onAppLocked: (reason) => mainWindow && mainWindow.webContents.send('app:locked', { reason }),
   });
 
   const purge = () => {
@@ -91,12 +92,19 @@ function start() {
   purge();
   trashTimer = setInterval(purge, 6 * 60 * 60 * 1000);
 
-  const handle = createHandle({ logger, isTrustedSender });
+  const handle = createHandle({
+    logger,
+    isTrustedSender,
+    isLocked: () => Boolean(ctx && ctx.appLock && ctx.appLock.isLocked()),
+    allowWhileLocked: ALLOWED_WHILE_LOCKED,
+  });
   const deps = { ctx, paths, logger, revealable, getWindow: () => mainWindow };
   registerMemoIpc(handle, deps);
   registerTodoIpc(handle, deps);
   registerDiaryIpc(handle, deps);
   registerSettingsIpc(handle, deps);
+  registerAppIpc(handle, deps);
+  ctx.appLock.touch();
 
   createWindow();
 }
@@ -152,9 +160,9 @@ function createWindow() {
     });
     if (choice === 0) event.preventDefault(); // proceed with closing
   });
-  // Typing counts as activity, so the idle auto-lock never closes a secret memo mid-sentence.
+  // Typing counts as activity, so the idle auto-lock never locks the window mid-sentence.
   wc.on('before-input-event', (_e, input) => {
-    if (input.type === 'keyDown' && ctx && ctx.vault) ctx.vault.keepAlive();
+    if (input.type === 'keyDown' && ctx && ctx.appLock) ctx.appLock.touch();
   });
   if (IS_DEV) {
     wc.on('before-input-event', (_e, input) => {

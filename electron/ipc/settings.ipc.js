@@ -13,7 +13,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
   handle('settings:getAll', () => ctx.settings.getAll());
   handle('settings:set', (key, value) => {
     const all = ctx.settings.set(key, value);
-    if (key === 'autoLockMinutes') ctx.vault.setAutoLockMinutes(all.autoLockMinutes);
+    if (key === 'autoLockMinutes') ctx.appLock.setAutoLockMinutes(all.autoLockMinutes);
     if (key === 'trashRetentionDays') ctx.purgeExpiredTrash();
     return all;
   });

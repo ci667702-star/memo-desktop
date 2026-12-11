@@ -1,5 +1,4 @@
 'use strict';
-const { ipcMain } = require('electron');
 const { AppError, ErrorCodes } = require('../errors');
 
 /**
@@ -8,12 +7,22 @@ const { AppError, ErrorCodes } = require('../errors');
  * Only AppError messages (written for users) cross the bridge; anything else is
  * logged and reported generically.
  */
-function createHandle({ logger, isTrustedSender }) {
+function createHandle({
+  ipcMain = require('electron').ipcMain,
+  logger,
+  isTrustedSender,
+  isLocked = () => false,
+  allowWhileLocked = new Set(),
+}) {
   return function handle(channel, fn) {
     ipcMain.handle(channel, async (event, ...args) => {
       if (!isTrustedSender(event)) {
         logger.warn(`blocked IPC ${channel} from untrusted frame`);
         return { ok: false, error: { code: ErrorCodes.FORBIDDEN, message: '허용되지 않은 요청입니다.' } };
+      }
+      // The window lock is enforced here, so no page reload or direct bridge call gets past it.
+      if (isLocked() && !allowWhileLocked.has(channel)) {
+        return { ok: false, error: { code: ErrorCodes.APP_LOCKED, message: '창이 잠겨 있습니다. 비밀번호를 입력해 주세요.' } };
       }
       try {
         return { ok: true, data: await fn(...args) };

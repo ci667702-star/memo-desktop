@@ -20,7 +20,7 @@ const RULES = {
 };
 
 // Keys the main process keeps for itself; the renderer can neither read nor write them.
-const INTERNAL = new Set(['windowBounds', 'lastExportDir']);
+const INTERNAL = new Set(['windowBounds', 'lastExportDir', 'appLocked']);
 
 function createSettings(db) {
   const getStmt = db.prepare('SELECT value FROM settings WHERE key = ?');
