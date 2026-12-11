@@ -7,6 +7,7 @@ import { Modal } from '../components/Modal';
 import { EmptyState, Field, PageHead, Segmented } from '../components/Bits';
 import { api } from '../services/api';
 import { useLatestCallback, useLatestOnly } from '../hooks/useLatestCallback';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { dueLabel, fmtDate, thisMonth, todayYmd } from '../lib/date';
 
 const PRIORITY_OPTIONS = [
@@ -22,13 +23,15 @@ const STATUS_OPTIONS = [
 const ANIM_MS = 560;
 
 function TodoEditModal({ todo, categories, onClose, onSaved }) {
-  const [form, setForm] = useState({
+  const [initial] = useState(() => ({
     title: todo.title,
     description: todo.description,
     dueDate: todo.dueDate || '',
     priority: todo.priority,
     category: todo.category,
-  });
+  }));
+  const [form, setForm] = useState(initial);
+  useUnsavedGuard(JSON.stringify(form) !== JSON.stringify(initial));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));

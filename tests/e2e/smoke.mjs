@@ -326,6 +326,27 @@ try {
     await shot('18-home-filled');
   });
 
+  await step('Closing the window with an unsaved memo asks first and keeps the window', async () => {
+    await app.evaluate(({ dialog }) => {
+      globalThis.__unloadAsked = 0;
+      dialog.showMessageBoxSync = () => {
+        globalThis.__unloadAsked++;
+        return 1; // "취소": keep editing
+      };
+    });
+    await go('Memo');
+    await win.getByRole('button', { name: '새 메모' }).click();
+    await win.getByLabel('내용').fill('아직 저장하지 않은 문장');
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    await win.waitForTimeout(700);
+    assert((await app.evaluate(() => globalThis.__unloadAsked)) === 1, 'window closed without asking about unsaved text');
+    assert(!win.isClosed(), 'window closed and dropped the unsaved memo');
+    // discard the draft so the app can close normally in the next step
+    await win.getByRole('button', { name: '닫기', exact: true }).click();
+    await win.getByRole('button', { name: '저장하지 않고 이동' }).click();
+    await win.locator('.sheet-empty').waitFor();
+  });
+
   await step('Database file holds no plaintext of the locked memo', async () => {
     await app.close();
     app = null;

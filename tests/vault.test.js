@@ -78,3 +78,29 @@ test('lockAll and the idle timer both wipe every session', async () => {
   assert.equal(autoLocked, 1);
   assert.equal(vault.isSessionOpen(2), false);
 });
+
+test('user activity (keepAlive) postpones the idle lock while a memo is open', async () => {
+  let autoLocked = 0;
+  const { vault } = setup({ autoLockMs: 120, onAutoLock: () => autoLocked++ });
+  await vault.setup('pw-pw-pw');
+  vault.openSession(1, await vault.unlockKey('pw-pw-pw'));
+  // keep typing every 50ms for 300ms: longer than the 120ms idle limit
+  for (let i = 0; i < 6; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    vault.keepAlive();
+  }
+  assert.equal(autoLocked, 0, 'locked while the user was still typing');
+  assert.equal(vault.isSessionOpen(1), true);
+  // then stop: the idle lock still happens
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(autoLocked, 1);
+  assert.equal(vault.isSessionOpen(1), false);
+});
+
+test('keepAlive with nothing open does not start a timer', async () => {
+  let autoLocked = 0;
+  const { vault } = setup({ autoLockMs: 30, onAutoLock: () => autoLocked++ });
+  vault.keepAlive();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(autoLocked, 0);
+});

@@ -62,6 +62,14 @@ function createMemoRepo(db) {
     softDelete(id, now) {
       return db.prepare('UPDATE memos SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').run(now, id).changes;
     },
+
+    /**
+     * Folds the WAL into the main file and empties it. Older page versions in the WAL still
+     * hold a memo's plaintext after it is locked; secure_delete then zeroes it in the file.
+     */
+    scrub() {
+      db.pragma('wal_checkpoint(TRUNCATE)');
+    },
   };
 }
 

@@ -6,6 +6,7 @@ import { EmptyState, PageHead } from '../components/Bits';
 import { PasswordModal, VaultSetupModal } from '../components/PasswordModals';
 import { api } from '../services/api';
 import { useLatestCallback, useLatestOnly } from '../hooks/useLatestCallback';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { fmtStamp } from '../lib/date';
 
 const blank = (category = '') => ({ title: '', content: '', category, isFavorite: false });
@@ -52,6 +53,7 @@ export default function Memo({ params }) {
   const dirty = Boolean(editor && !same(editor.data, editor.original));
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
+  useUnsavedGuard(dirty);
 
   const guardDiscard = useCallback(
     async () =>
@@ -131,15 +133,23 @@ export default function Memo({ params }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list]);
 
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
   useEffect(() => {
     const onLocked = () => {
-      setEditor((e) => (e && e.isLocked ? null : e));
+      const e = editorRef.current;
+      if (e && e.isLocked) {
+        if (!same(e.data, e.original)) {
+          notify({ type: 'error', message: '비밀 메모가 잠기면서 저장하지 않은 변경 내용이 사라졌습니다.' });
+        }
+        setEditor(null);
+      }
       setModal(null);
       reload();
     };
     window.addEventListener('retro:vault-locked', onLocked);
     return () => window.removeEventListener('retro:vault-locked', onLocked);
-  }, [load, notifyError]);
+  }, [notify, reload]);
 
   const setField = (key, value) => setEditor((e) => ({ ...e, data: { ...e.data, [key]: value } }));
 

@@ -163,3 +163,29 @@ test('locked memos still open after the password is changed', async () => {
   await assert.rejects(memos.unlock(m.id, PW), (e) => e.code === 'BAD_PASSWORD');
   assert.equal((await memos.unlock(m.id, 'brand-new-pw')).content, '변경 후에도');
 });
+
+// Reads the database file and its WAL as raw bytes, the way a disk-forensics tool would.
+function rawBytes(file) {
+  const fs = require('node:fs');
+  return Buffer.concat(['', '-wal'].filter((ext) => fs.existsSync(file + ext)).map((ext) => fs.readFileSync(file + ext)));
+}
+
+test('locking an existing plain memo leaves no plaintext in the database or WAL files', async () => {
+  const { memos, db, file } = await setup();
+  const title = 'PLAIN-TITLE-7f3a9c';
+  const body = 'PLAIN-BODY-c41e88 은행 금고 번호 0000';
+  const m = await memos.create({ title, content: body });
+  // a few edits so older page versions pile up in the WAL, as in normal use
+  await memos.update(m.id, { title, content: `${body} v2` });
+  await memos.update(m.id, { title, content: body });
+  await memos.lock(m.id, PW);
+
+  const live = rawBytes(file);
+  assert.ok(!live.includes(Buffer.from('PLAIN-TITLE-7f3a9c')), 'title left on disk while the app runs');
+  assert.ok(!live.includes(Buffer.from('PLAIN-BODY-c41e88')), 'body left on disk while the app runs');
+
+  closeDatabase(db);
+  const closed = rawBytes(file);
+  assert.ok(!closed.includes(Buffer.from('PLAIN-TITLE-7f3a9c')), 'title left in the database file');
+  assert.ok(!closed.includes(Buffer.from('PLAIN-BODY-c41e88')), 'body left in the database file');
+});
