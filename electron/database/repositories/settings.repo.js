@@ -2,17 +2,23 @@
 const v = require('../../services/validate');
 
 const DEFAULTS = Object.freeze({
-  theme: 'electric',
-  accent: 'blue',
+  theme: 'light',
+  accent: 'peach',
   fontSize: 'm',
   autoLockMinutes: 5,
   trashRetentionDays: 30,
   nickname: '',
 });
 
+// Values written by the retro version (1.0.0), read as their closest new value.
+const LEGACY = {
+  theme: { electric: 'light', xerox: 'light', night: 'dark' },
+  accent: { blue: 'peach', red: 'peach', green: 'peach', mono: 'peach' },
+};
+
 const RULES = {
-  theme: (x) => v.oneOf(x, ['electric', 'xerox', 'night'], { label: '테마' }),
-  accent: (x) => v.oneOf(x, ['blue', 'red', 'green', 'mono'], { label: '포인트 색상' }),
+  theme: (x) => v.oneOf(x, ['light', 'dark'], { label: '테마' }),
+  accent: (x) => v.oneOf(x, ['peach', 'mint', 'sky', 'lavender'], { label: '책상 색' }),
   fontSize: (x) => v.oneOf(x, ['s', 'm', 'l'], { label: '글꼴 크기' }),
   autoLockMinutes: (x) => v.oneOf(Number(x), [0, 1, 5, 10, 30], { label: '자동 잠금 시간' }),
   trashRetentionDays: (x) => v.oneOf(Number(x), [7, 30, 90], { label: '휴지통 보관 기간' }),
@@ -49,7 +55,8 @@ function createSettings(db) {
         let value = DEFAULTS[key];
         if (stored !== undefined) {
           try {
-            value = RULES[key](stored);
+            const legacy = LEGACY[key] && LEGACY[key][stored];
+            value = RULES[key](legacy || stored);
           } catch {
             value = DEFAULTS[key]; // ignore values written by an incompatible version
           }
