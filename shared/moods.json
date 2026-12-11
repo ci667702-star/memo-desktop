@@ -1,0 +1,97 @@
+{
+  "order": ["HAPPY", "NORMAL", "SAD", "ANGRY", "EXCITED", "TIRED"],
+  "labels": {
+    "HAPPY": "행복",
+    "NORMAL": "보통",
+    "SAD": "슬픔",
+    "ANGRY": "화남",
+    "EXCITED": "신남",
+    "TIRED": "피곤"
+  },
+  "sprites": {
+    "HAPPY": [
+      "....KKKK....",
+      "..KKWWWWKK..",
+      ".KWWWWWWWWK.",
+      ".KWWWWWWWWK.",
+      "KWWKWWWWKWWK",
+      "KWKWKWWKWKWK",
+      "KWWWWWWWWWWK",
+      "KWKWWWWWWKWK",
+      ".KWKKKKKKWK.",
+      ".KBWWWWWWBK.",
+      "..KKWWWWKK..",
+      "....KKKK...."
+    ],
+    "NORMAL": [
+      "....KKKK....",
+      "..KKWWWWKK..",
+      ".KWWWWWWWWK.",
+      ".KWWWWWWWWK.",
+      "KWWWWWWWWWWK",
+      "KWWKWWWWKWWK",
+      "KWWKWWWWKWWK",
+      "KWWWWWWWWWWK",
+      ".KWWKKKKWWK.",
+      ".KWWWWWWWWK.",
+      "..KKWWWWKK..",
+      "....KKKK...."
+    ],
+    "SAD": [
+      "....KKKK....",
+      "..KKWWWWKK..",
+      ".KWWWWWWWWK.",
+      ".KWWWWWWWWK.",
+      "KWWWWWWWWWWK",
+      "KWWKWWWWKWWK",
+      "KWWKWWWWKWWK",
+      "KWWBWWWWWWWK",
+      ".KWBKKKKWWK.",
+      ".KWKWWWWKWK.",
+      "..KKWWWWKK..",
+      "....KKKK...."
+    ],
+    "ANGRY": [
+      "....KKKK....",
+      "..KKWWWWKK..",
+      ".KWWWWWWBWK.",
+      ".KWKWWWWKWK.",
+      "KWWWKWWKWWWK",
+      "KWWKWWWWKWWK",
+      "KWWKWWWWKWWK",
+      "KWWWWWWWWWWK",
+      ".KWWKKKKWWK.",
+      ".KWKWWWWKWK.",
+      "..KKWWWWKK..",
+      "....KKKK...."
+    ],
+    "EXCITED": [
+      "....KKKK....",
+      "..KKWWWWKK..",
+      ".KWWWWWWWWK.",
+      ".KWBWWWWBWK.",
+      "KWBBBWWBBBWK",
+      "KWWBWWWWBWWK",
+      "KWWWWWWWWWWK",
+      "KWWKKKKKKWWK",
+      ".KWKBBBBKWK.",
+      ".KWWKKKKWWK.",
+      "..KKWWWWKK..",
+      "....KKKK...."
+    ],
+    "TIRED": [
+      "....KKKK....",
+      "..KKWWWWKK..",
+      ".KWWWWWWWWK.",
+      ".KWWWWWWWBK.",
+      "KWWWWWWWWBWK",
+      "KWKKWWWWKKWK",
+      "KWWWWWWWWWWK",
+      "KWWWWWWWWWWK",
+      ".KWWWKKWWWK.",
+      ".KWWWWWWWWK.",
+      "..KKWWWWKK..",
+      "....KKKK...."
+    ]
+  }
+}

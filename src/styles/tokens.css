@@ -1,0 +1,117 @@
+/*
+ * Design tokens.
+ * Core palette from the brief: Electric Blue #1111FF, Deep Blue #0808C8, White, Black #111111, Light Gray #E5E5E5.
+ * Themes: electric (default) · xerox (B/W photocopy) · night (dark monitor). Accent recolors the blue field.
+ */
+:root {
+  --electric: #1111ff;
+  --deep: #0808c8;
+  --white: #ffffff;
+  --black: #111111;
+  --copy: #e5e5e5;
+  --danger: #d61f1f;
+
+  --font-display: 'Barlow Condensed', 'Galmuri11 Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Pretendard', 'Malgun Gothic', sans-serif;
+  --font-mono: 'GalmuriMono11', 'Galmuri11', monospace;
+  --font-pixel: 'Galmuri11', 'Malgun Gothic', sans-serif;
+  --pixel-size: 12px;
+
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --scan: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 3px);
+  --dots: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 1.05px, transparent 1.35px);
+
+  --accent: var(--electric);
+  --accent-deep: var(--deep);
+  --on-accent: #fff;
+}
+
+/* ---------- accents ---------- */
+[data-accent='red'] {
+  --accent: #e0281b;
+  --accent-deep: #a8170d;
+}
+[data-accent='green'] {
+  --accent: #0b8a43;
+  --accent-deep: #066030;
+}
+[data-accent='mono'] {
+  --accent: #111111;
+  --accent-deep: #000000;
+}
+
+/* ---------- electric (default) ---------- */
+:root,
+[data-theme='electric'] {
+  --field: var(--accent);
+  --field-deep: var(--accent-deep);
+  --on-field: #fff;
+  --paper: var(--copy);
+  --surface: #ffffff;
+  --surface-2: #f3f3f3;
+  --text: var(--black);
+  --text-soft: #555555;
+  --line: var(--black);
+  --shadow: var(--black);
+  --accent-text: var(--accent);
+  --hairline: #bdbdbd;
+  --grain-opacity: 1;
+  --px-ink: var(--black);
+  --px-white: #ffffff;
+  --px-blue: var(--accent);
+}
+
+/* ---------- xerox: black & white photocopy ---------- */
+[data-theme='xerox'] {
+  --field: #111111;
+  --field-deep: #000000;
+  --paper: #d6d6d6;
+  --surface: #f1f1f1;
+  --surface-2: #e4e4e4;
+  --text: #111111;
+  --text-soft: #4a4a4a;
+  --hairline: #a9a9a9;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- night: dark monitor ---------- */
+[data-theme='night'] {
+  --field: #0b0b2e;
+  --field-deep: #000000;
+  --paper: #050530;
+  --surface: #0c0c48;
+  --surface-2: #11115a;
+  --text: #eef0ff;
+  --text-soft: #a9b0e6;
+  --line: #e9ebff;
+  --shadow: #000000;
+  --accent-text: #9fb0ff;
+  --hairline: #2b2f7a;
+  --px-ink: #050530;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-theme='night'][data-accent='mono'] {
+  --accent: #e9ebff;
+  --on-accent: #050530;
+  --accent-text: #e9ebff;
+}
+[data-theme='night'][data-accent='red'] {
+  --accent-text: #ff8a80;
+}
+[data-theme='night'][data-accent='green'] {
+  --accent-text: #7fe0a8;
+}
+
+/* ---------- font size ---------- */
+html[data-size='s'] {
+  font-size: 13px;
+}
+html,
+html[data-size='m'] {
+  font-size: 14px;
+}
+html[data-size='l'] {
+  font-size: 16px;
+  --font-pixel: 'Galmuri14', 'Galmuri11', 'Malgun Gothic', sans-serif;
+  --pixel-size: 15px;
+}

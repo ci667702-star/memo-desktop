@@ -1,0 +1,175 @@
+'use strict';
+/**
+ * RETRO PERSONAL DESKTOP — Electron main process.
+ * Owns the window, the SQLite database and every privileged operation.
+ */
+const path = require('node:path');
+const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
+const { createLogger } = require('./logger');
+const { createContext } = require('./context');
+const { createHandle } = require('./ipc/handle');
+const { registerMemoIpc } = require('./ipc/memo.ipc');
+const { registerTodoIpc } = require('./ipc/todo.ipc');
+const { registerDiaryIpc } = require('./ipc/diary.ipc');
+const { registerSettingsIpc } = require('./ipc/settings.ipc');
+
+const DEV_URL = process.env.VITE_DEV_SERVER_URL || null;
+const IS_DEV = !app.isPackaged && Boolean(DEV_URL);
+const INDEX_HTML = path.join(__dirname, '..', 'dist', 'index.html');
+const ICON = path.join(__dirname, '..', 'assets', 'icon', 'icon.png');
+
+// Data lives in userData (never the install folder), so updates and reinstalls keep it.
+// Dev runs get their own folder so experiments never touch the installed app's data.
+if (process.env.RPD_USER_DATA_DIR) app.setPath('userData', path.resolve(process.env.RPD_USER_DATA_DIR));
+else if (IS_DEV) app.setPath('userData', path.join(app.getPath('appData'), 'Retro Personal Desktop (Dev)'));
+
+const userData = app.getPath('userData');
+const paths = {
+  userData,
+  dbPath: path.join(userData, 'data', 'retro-desktop.db'),
+  backupDir: path.join(userData, 'backups'),
+  logDir: path.join(userData, 'logs'),
+};
+const logger = createLogger(paths.logDir);
+
+let mainWindow = null;
+let ctx = null;
+let trashTimer = null;
+const revealable = new Set();
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+  app.whenReady().then(start).catch(fatal);
+}
+
+function fatal(err) {
+  logger.error('fatal startup error', err);
+  dialog.showErrorBox(
+    'RETRO PERSONAL DESKTOP',
+    `앱을 시작하지 못했습니다.\n\n${err && err.code ? err.message : '데이터 파일을 열 수 없습니다.'}\n\n로그: ${logger.file}`
+  );
+  app.exit(1);
+}
+
+function isTrustedSender(event) {
+  const frame = event.senderFrame;
+  if (!frame || !mainWindow || frame !== mainWindow.webContents.mainFrame) return false;
+  try {
+    const url = new URL(frame.url);
+    if (IS_DEV) return url.origin === new URL(DEV_URL).origin;
+    return url.protocol === 'file:' && path.normalize(decodeURIComponent(url.pathname).replace(/^\/(\w:)/, '$1')) === path.normalize(INDEX_HTML);
+  } catch {
+    return false;
+  }
+}
+
+function start() {
+  logger.info(`start v${app.getVersion()} (${IS_DEV ? 'dev' : 'prod'})`);
+  Menu.setApplicationMenu(null);
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+
+  ctx = createContext({
+    dbPath: paths.dbPath,
+    backupDir: paths.backupDir,
+    onAutoLock: () => mainWindow && mainWindow.webContents.send('vault:locked', { reason: 'idle' }),
+  });
+
+  const purge = () => {
+    try {
+      const n = ctx.purgeExpiredTrash();
+      if (n) logger.info(`purged ${n} expired trash item(s)`);
+    } catch (err) {
+      logger.error('trash purge failed', err);
+    }
+  };
+  purge();
+  trashTimer = setInterval(purge, 6 * 60 * 60 * 1000);
+
+  const handle = createHandle({ logger, isTrustedSender });
+  const deps = { ctx, paths, logger, revealable, getWindow: () => mainWindow };
+  registerMemoIpc(handle, deps);
+  registerTodoIpc(handle, deps);
+  registerDiaryIpc(handle, deps);
+  registerSettingsIpc(handle, deps);
+
+  createWindow();
+}
+
+function createWindow() {
+  const saved = ctx.settings.getInternal('windowBounds');
+  const bounds = saved && saved.width >= 1024 && saved.height >= 680 ? saved : { width: 1280, height: 820 };
+
+  mainWindow = new BrowserWindow({
+    ...bounds,
+    minWidth: 1024,
+    minHeight: 680,
+    show: false,
+    title: 'Retro Personal Desktop',
+    icon: ICON,
+    backgroundColor: '#1111FF',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#111111', symbolColor: '#FFFFFF', height: 34 },
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      devTools: IS_DEV,
+    },
+  });
+  if (saved && saved.maximized) mainWindow.maximize();
+
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+
+  const wc = mainWindow.webContents;
+  wc.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  wc.on('will-navigate', (event, url) => {
+    if (url !== wc.getURL()) event.preventDefault();
+  });
+  wc.on('will-attach-webview', (event) => event.preventDefault());
+  wc.on('render-process-gone', (_e, details) => logger.error(`renderer gone: ${details.reason}`));
+  if (IS_DEV) {
+    wc.on('before-input-event', (_e, input) => {
+      if (input.type === 'keyDown' && input.key === 'F12') wc.toggleDevTools();
+    });
+  }
+
+  mainWindow.on('close', () => {
+    try {
+      ctx.settings.setInternal('windowBounds', { ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() });
+    } catch (err) {
+      logger.warn('could not save window bounds', err);
+    }
+  });
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  if (IS_DEV) mainWindow.loadURL(DEV_URL);
+  else mainWindow.loadFile(INDEX_HTML);
+}
+
+app.on('window-all-closed', () => app.quit());
+
+app.on('will-quit', () => {
+  if (trashTimer) clearInterval(trashTimer);
+  try {
+    if (ctx) ctx.close();
+    logger.info('quit');
+  } catch (err) {
+    logger.error('error while closing database', err);
+  }
+});
+
+process.on('uncaughtException', (err) => logger.error('uncaught exception', err));
+process.on('unhandledRejection', (err) => logger.error('unhandled rejection', err));
