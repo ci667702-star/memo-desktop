@@ -138,6 +138,24 @@ function createWindow() {
   });
   wc.on('will-attach-webview', (event) => event.preventDefault());
   wc.on('render-process-gone', (_e, details) => logger.error(`renderer gone: ${details.reason}`));
+  // An editor with unsaved changes holds back close/reload (beforeunload); ask the user here.
+  wc.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning',
+      title: 'RETRO PERSONAL DESKTOP',
+      message: '저장하지 않은 내용이 있습니다.',
+      detail: '지금 닫으면 저장하지 않은 변경 내용이 사라집니다.',
+      buttons: ['저장하지 않고 닫기', '취소'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (choice === 0) event.preventDefault(); // proceed with closing
+  });
+  // Typing counts as activity, so the idle auto-lock never closes a secret memo mid-sentence.
+  wc.on('before-input-event', (_e, input) => {
+    if (input.type === 'keyDown' && ctx && ctx.vault) ctx.vault.keepAlive();
+  });
   if (IS_DEV) {
     wc.on('before-input-event', (_e, input) => {
       if (input.type === 'keyDown' && input.key === 'F12') wc.toggleDevTools();

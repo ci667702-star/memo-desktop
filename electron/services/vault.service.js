@@ -125,6 +125,11 @@ function createVault({ repo, kdfParams = enc.KDF_DEFAULTS, autoLockMs = 5 * 60 *
       return dek;
     },
 
+    /** The user is active (typing in the window): restart the idle countdown if a memo is open. */
+    keepAlive() {
+      if (sessions.size > 0) touch();
+    },
+
     setAutoLockMinutes(minutes) {
       idleMs = Math.max(0, Number(minutes) || 0) * 60000;
       touch();

@@ -147,6 +147,7 @@ function createMemoService({ repo, vault }) {
       } finally {
         key.fill(0);
       }
+      repo.scrub();
       return toListItem(repo.findById(row.id), vault);
     },
 

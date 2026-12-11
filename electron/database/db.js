@@ -14,6 +14,9 @@ function openDatabase(filePath, { migrations = MIGRATIONS, backupDir } = {}) {
   const db = new Database(filePath);
   try {
     db.pragma('journal_mode = WAL');
+    // Overwrite deleted or replaced content with zeros, so text a memo had before it was
+    // locked (or a purged item) cannot be recovered from free space in the file.
+    db.pragma('secure_delete = ON');
     db.pragma('foreign_keys = ON');
     db.pragma('busy_timeout = 3000');
     runMigrations(db, migrations, { backupDir });

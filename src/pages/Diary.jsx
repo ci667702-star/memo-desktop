@@ -7,6 +7,7 @@ import { Modal } from '../components/Modal';
 import { EmptyState, Field, PageHead, TagInput } from '../components/Bits';
 import { api } from '../services/api';
 import { useLatestCallback, useLatestOnly } from '../hooks/useLatestCallback';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { fmtDate, fmtStamp, parseYmd, thisMonth, todayYmd, WEEK } from '../lib/date';
 
 const blank = (entryDate) => ({ title: '', content: '', mood: 'NORMAL', tags: [], entryDate });
@@ -32,6 +33,7 @@ function DiaryEditor({ initial, id, onClose, onSaved }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setData((d) => ({ ...d, [k]: v }));
+  useUnsavedGuard(!same(data, initial));
 
   const save = async () => {
     if (busy) return;
