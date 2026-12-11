@@ -8,12 +8,21 @@ const backup = require('../services/backup.service');
 const { getSchemaVersion, stamp } = require('../database/migrate');
 const { LATEST_SCHEMA_VERSION } = require('../database/migrations');
 const { AppError, ErrorCodes } = require('../errors');
+const { chromeColors } = require('../window-colors');
 
 function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger }) {
   handle('settings:getAll', () => ctx.settings.getAll());
   handle('settings:set', (key, value) => {
     const all = ctx.settings.set(key, value);
     if (key === 'autoLockMinutes') ctx.appLock.setAutoLockMinutes(all.autoLockMinutes);
+    if (key === 'theme' || key === 'accent') {
+      const win = getWindow();
+      if (win && !win.isDestroyed()) {
+        const colors = chromeColors(all);
+        win.setBackgroundColor(colors.color);
+        if (process.platform !== 'darwin') win.setTitleBarOverlay({ ...colors, height: 56 });
+      }
+    }
     if (key === 'trashRetentionDays') ctx.purgeExpiredTrash();
     return all;
   });

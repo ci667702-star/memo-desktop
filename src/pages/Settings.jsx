@@ -1,57 +1,55 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../AppContext';
 import { useFeedback } from '../components/Feedback';
-import { Icon, PixelArt } from '../components/Pixel';
+import { Card } from '../components/Card';
 import { Modal } from '../components/Modal';
-import { Field, PageHead, Segmented } from '../components/Bits';
-import { ShortcutList } from '../components/Shell';
+import { Field, Segmented } from '../components/Bits';
 import { RECOVERY_WARNING, validateNew } from '../components/PasswordModals';
-import { CHARACTERS } from '../assets/sprites';
+import { ShortcutList } from '../components/Shell';
+import { Icon } from '../components/Icon';
 import { api } from '../services/api';
 
-const THEMES = [
-  { value: 'electric', label: '일렉트릭', desc: '파란 화면과 복사 용지' },
-  { value: 'xerox', label: '제록스', desc: '흑백 복사물' },
-  { value: 'night', label: '나이트', desc: '어두운 밤의 모니터' },
-];
-const ACCENTS = [
-  { value: 'blue', label: '블루', color: '#1111FF' },
-  { value: 'red', label: '레드', color: '#E0281B' },
-  { value: 'green', label: '그린', color: '#0B8A43' },
-  { value: 'mono', label: '모노', color: '#111111' },
+const DESKS = [
+  { value: 'peach', label: '피치', color: '#f6cab0' },
+  { value: 'mint', label: '민트', color: '#bfe6d3' },
+  { value: 'sky', label: '하늘', color: '#bfd9f2' },
+  { value: 'lavender', label: '라벤더', color: '#d9cdf2' },
 ];
 
-function Section({ title, children }) {
+function formatBytes(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function Section({ title, children, note }) {
   return (
-    <section className="setup-section">
-      <h2 className="setup-head">{title}</h2>
-      <div className="setup-body">{children}</div>
+    <section className="set-section">
+      <h3>{title}</h3>
+      <div className="set-body">{children}</div>
+      {note && <p className="set-note">{note}</p>}
     </section>
   );
 }
 
-function Row({ label, hint, children }) {
+function SettingRow({ label, children }) {
   return (
-    <div className="setup-row">
-      <div className="setup-label">
-        <span>{label}</span>
-        {hint && <small>{hint}</small>}
-      </div>
-      <div className="setup-control">{children}</div>
+    <div className="set-row">
+      <span className="set-label">{label}</span>
+      <div className="set-control">{children}</div>
     </div>
   );
 }
 
-function PasswordPanel({ initialized, onChanged }) {
+function PasswordForm({ initialized, onDone }) {
   const { notify } = useFeedback();
   const [form, setForm] = useState({ current: '', next: '', again: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const submit = async (e) => {
     e.preventDefault();
-    if (initialized && !form.current) return setError('지금 쓰는 비밀번호를 입력해 주세요.');
     const problem = validateNew(form.next, form.again);
     if (problem) return setError(problem);
     setBusy(true);
@@ -60,8 +58,8 @@ function PasswordPanel({ initialized, onChanged }) {
       if (initialized) await api.vault.changePassword(form.current, form.next);
       else await api.vault.setup(form.next);
       setForm({ current: '', next: '', again: '' });
-      notify(initialized ? '비밀번호를 바꿨습니다.' : '비밀번호를 만들었습니다. 이제 메모를 잠글 수 있어요.');
-      onChanged();
+      notify(initialized ? '비밀번호를 바꿨습니다.' : '비밀번호를 만들었습니다. 이제 Ctrl+L로 창을 잠글 수 있어요.');
+      onDone();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -70,37 +68,32 @@ function PasswordPanel({ initialized, onChanged }) {
   };
 
   return (
-    <form className="password-panel" onSubmit={submit}>
+    <form className="form password-panel" onSubmit={submit}>
       {initialized && (
         <Field label="지금 비밀번호">
-          <input type="password" value={form.current} onChange={set('current')} autoComplete="current-password" />
+          <input className="input" type="password" value={form.current} onChange={(e) => set('current', e.target.value)} autoComplete="current-password" />
         </Field>
       )}
-      <Field label={initialized ? '새 비밀번호' : '비밀번호'} hint="4~64자">
-        <input type="password" value={form.next} onChange={set('next')} autoComplete="new-password" />
+      <Field label="새 비밀번호" hint="4~64자">
+        <input className="input" type="password" value={form.next} onChange={(e) => set('next', e.target.value)} autoComplete="new-password" />
       </Field>
       <Field label="한 번 더 입력" error={error}>
-        <input type="password" value={form.again} onChange={set('again')} autoComplete="new-password" />
+        <input className="input" type="password" value={form.again} onChange={(e) => set('again', e.target.value)} autoComplete="new-password" />
       </Field>
-      <p className="warning-note">{RECOVERY_WARNING}</p>
-      <button type="submit" className="btn btn-primary" disabled={busy}>
-        {busy ? '처리 중…' : initialized ? '비밀번호 바꾸기' : '비밀번호 만들기'}
-      </button>
+      {!initialized && <p className="note">{RECOVERY_WARNING}</p>}
+      <div>
+        <button type="submit" className="pill pill-primary" disabled={busy}>
+          {busy ? '저장 중…' : initialized ? '비밀번호 바꾸기' : '비밀번호 만들기'}
+        </button>
+      </div>
     </form>
   );
 }
 
-function formatBytes(n) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
-
 export default function Settings() {
-  const { settings, updateSetting, vault, refreshVault, lockAll } = useApp();
+  const { settings, updateSetting, vault, refreshVault, lockNow } = useApp();
   const { notify, notifyError } = useFeedback();
   const [info, setInfo] = useState(null);
-  const [nickname, setNickname] = useState(settings.nickname);
   const [restore, setRestore] = useState(null);
   const [restoring, setRestoring] = useState(false);
 
@@ -108,14 +101,7 @@ export default function Settings() {
     api.system.info().then(setInfo).catch(notifyError);
   }, [notifyError]);
 
-  const change = async (key, value, message = '설정을 저장했습니다.') => {
-    try {
-      await updateSetting(key, value);
-      notify(message);
-    } catch (err) {
-      notifyError(err);
-    }
-  };
+  const change = (key) => (value) => updateSetting(key, value).catch(notifyError);
 
   const backup = async () => {
     try {
@@ -155,209 +141,153 @@ export default function Settings() {
     }
   };
 
-  return (
-    <div className="settings-page">
-      <PageHead word="Settings" title="설정" />
+  const initialized = Boolean(vault && vault.initialized);
 
-      <div className="setup-grid">
+  return (
+    <div className="single-page">
+      <Card title="설정" className="settings-card">
         <Section title="화면">
-          <Row label="테마">
-            <div className="theme-cards" role="radiogroup" aria-label="테마">
-              {THEMES.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.theme === t.value}
-                  className={`theme-card theme-${t.value} ${settings.theme === t.value ? 'is-on' : ''}`}
-                  onClick={() => change('theme', t.value, `${t.label} 테마로 바꿨습니다.`)}
-                >
-                  <span className="theme-swatch" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <b>{t.label}</b>
-                  <small>{t.desc}</small>
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label="포인트 색상" hint="사이드바와 강조색">
-            <div className="accent-row" role="radiogroup" aria-label="포인트 색상">
-              {ACCENTS.map((a) => (
-                <button
-                  key={a.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.accent === a.value}
-                  className={`accent-swatch ${settings.accent === a.value ? 'is-on' : ''}`}
-                  onClick={() => change('accent', a.value, `포인트 색상을 ${a.label}(으)로 바꿨습니다.`)}
-                >
-                  <i style={{ background: a.color }} />
-                  {a.label}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label="글꼴 크기">
+          <SettingRow label="밝기">
             <Segmented
+              label="밝기"
+              value={settings.theme}
+              onChange={change('theme')}
+              options={[
+                { value: 'light', label: '밝게' },
+                { value: 'dark', label: '어둡게' },
+              ]}
+            />
+          </SettingRow>
+          <SettingRow label="책상 색">
+            <div className="pill-group" role="radiogroup" aria-label="책상 색">
+              {DESKS.map((d) => (
+                <button
+                  key={d.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.accent === d.value}
+                  className={`pill pill-sm ${settings.accent === d.value ? 'is-on' : ''}`}
+                  onClick={() => change('accent')(d.value)}
+                >
+                  <i className="swatch" style={{ background: d.color }} aria-hidden="true" /> {d.label}
+                </button>
+              ))}
+            </div>
+          </SettingRow>
+          <SettingRow label="글자 크기">
+            <Segmented
+              label="글자 크기"
               value={settings.fontSize}
-              onChange={(v) => change('fontSize', v, '글꼴 크기를 바꿨습니다.')}
-              label="글꼴 크기"
+              onChange={change('fontSize')}
               options={[
                 { value: 's', label: '작게' },
                 { value: 'm', label: '보통' },
                 { value: 'l', label: '크게' },
               ]}
             />
-          </Row>
-          <Row label="닉네임" hint="홈 화면 인사말에 쓰여요">
-            <form
-              className="inline-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                change('nickname', nickname, '닉네임을 저장했습니다.');
-              }}
-            >
-              <input value={nickname} maxLength={20} placeholder="예: 비밀요원" onChange={(e) => setNickname(e.target.value)} aria-label="닉네임" />
-              <button type="submit" className="btn btn-small" disabled={nickname === settings.nickname}>
-                저장
-              </button>
-            </form>
-          </Row>
+          </SettingRow>
         </Section>
 
-        <Section title="메모 잠금">
-          <Row label="상태">
-            <p className="status-line">
-              <Icon name={vault?.initialized ? 'lock' : 'unlock'} />
-              {vault?.initialized ? '비밀번호가 설정되어 있어요.' : '아직 비밀번호가 없어요. 메모를 잠그려면 먼저 만들어 주세요.'}
-            </p>
-          </Row>
-          <Row label={vault?.initialized ? '비밀번호 변경' : '비밀번호 만들기'}>
-            <PasswordPanel initialized={Boolean(vault?.initialized)} onChanged={refreshVault} />
-          </Row>
-          <Row label="자동 잠금" hint="열어 둔 비밀 메모를 다시 잠그기까지">
-            <select
-              value={settings.autoLockMinutes}
-              onChange={(e) => change('autoLockMinutes', Number(e.target.value), '자동 잠금 시간을 바꿨습니다.')}
-              aria-label="자동 잠금 시간"
-            >
-              <option value={1}>1분</option>
-              <option value={5}>5분</option>
-              <option value={10}>10분</option>
-              <option value={30}>30분</option>
-              <option value={0}>사용 안 함</option>
+        <Section
+          title="잠금"
+          note="창 잠금은 화면을 막는 잠금입니다. 일반 메모·할 일·일기는 파일에 그대로 저장되고, 파일 자체를 암호화하는 것은 비밀 메모뿐이에요."
+        >
+          <SettingRow label="비밀번호">
+            <span>{initialized ? '만들어져 있어요. 창 잠금과 비밀 메모에 같이 씁니다.' : '아직 없어요. 만들면 Ctrl+L로 창을 잠글 수 있어요.'}</span>
+          </SettingRow>
+          <SettingRow label={initialized ? '비밀번호 바꾸기' : '비밀번호 만들기'}>
+            <PasswordForm initialized={initialized} onDone={refreshVault} />
+          </SettingRow>
+          <SettingRow label="자동 잠금">
+            <select className="select select-sm" value={settings.autoLockMinutes} onChange={(e) => change('autoLockMinutes')(Number(e.target.value))} aria-label="자동 잠금">
+              <option value={1}>1분 동안 쓰지 않으면</option>
+              <option value={5}>5분 동안 쓰지 않으면</option>
+              <option value={10}>10분 동안 쓰지 않으면</option>
+              <option value={30}>30분 동안 쓰지 않으면</option>
+              <option value={0}>자동으로 잠그지 않음</option>
             </select>
-          </Row>
-          <Row label="지금 잠그기">
-            <button type="button" className="btn" onClick={lockAll} disabled={!vault?.sessionOpen}>
-              <Icon name="lock" /> 열린 비밀 메모 모두 잠그기
+          </SettingRow>
+          <SettingRow label="지금 잠그기">
+            <button type="button" className="pill" onClick={lockNow}>
+              <Icon name="lock" size={16} /> 창 잠그기 <kbd>Ctrl+L</kbd>
             </button>
-          </Row>
+          </SettingRow>
         </Section>
 
-        <Section title="데이터">
-          <Row label="백업" hint="모든 메모·할 일·일기를 파일 하나로">
-            <button type="button" className="btn btn-primary" onClick={backup}>
-              <Icon name="export" /> 백업 파일 만들기
-            </button>
-          </Row>
-          <Row label="복원" hint="백업 파일로 지금 데이터를 바꿔요">
-            <button type="button" className="btn" onClick={pickRestore}>
-              <Icon name="restore" /> 백업에서 복원
-            </button>
-          </Row>
-          <Row label="휴지통 보관 기간">
+        <Section title="백업" note="백업 파일에는 비밀 메모가 암호화된 그대로 들어갑니다. 복원하면 백업할 때의 비밀번호로 열려요.">
+          <SettingRow label="백업 파일">
+            <div className="pill-group">
+              <button type="button" className="pill" onClick={backup}>
+                백업 만들기
+              </button>
+              <button type="button" className="pill" onClick={pickRestore}>
+                백업에서 복원
+              </button>
+            </div>
+          </SettingRow>
+        </Section>
+
+        <Section title="휴지통">
+          <SettingRow label="보관 기간">
             <Segmented
-              value={settings.trashRetentionDays}
-              onChange={(v) => change('trashRetentionDays', v, `휴지통 보관 기간을 ${v}일로 바꿨습니다.`)}
               label="휴지통 보관 기간"
+              value={settings.trashRetentionDays}
+              onChange={change('trashRetentionDays')}
               options={[
                 { value: 7, label: '7일' },
                 { value: 30, label: '30일' },
                 { value: 90, label: '90일' },
               ]}
             />
-          </Row>
-          <Row label="저장 위치">
-            <div className="path-box">
-              <code>{info ? info.userDataPath : '…'}</code>
-              <button type="button" className="btn btn-small" onClick={() => api.system.openDataFolder().catch(notifyError)}>
-                <Icon name="folder" size={11} /> 폴더 열기
-              </button>
-            </div>
-          </Row>
+          </SettingRow>
         </Section>
 
-        <Section title="앱 정보">
-          <div className="about">
-            <PixelArt grid={CHARACTERS[4].grid} size={56} />
-            <div>
-              <p className="about-name">RETRO PERSONAL DESKTOP</p>
-              <p className="about-sub">나만의 디지털 비밀 아지트 · 버전 {info?.appVersion}</p>
+        <Section title="데이터 위치">
+          <SettingRow label="저장 폴더">
+            <div className="path-line">
+              <code>{info ? info.userDataPath : '…'}</code>
+              <button type="button" className="pill pill-sm" onClick={() => api.system.openDataFolder().catch(notifyError)}>
+                <Icon name="folder" size={15} /> 폴더 열기
+              </button>
             </div>
-          </div>
-          {info && (
-            <dl className="info-list">
-              <div>
-                <dt>데이터 파일</dt>
-                <dd>
-                  <code>{info.dbPath}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>자동 백업 폴더</dt>
-                <dd>
-                  <code>{info.backupDir}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>데이터 구조 버전</dt>
-                <dd>v{info.schemaVersion}</dd>
-              </div>
-              <div>
-                <dt>엔진</dt>
-                <dd>
-                  Electron {info.electron} / Chromium {info.chrome} / Node {info.node}
-                </dd>
-              </div>
-            </dl>
-          )}
-          <h3 className="sub-head">키보드 단축키</h3>
-          <ShortcutList />
+          </SettingRow>
         </Section>
-      </div>
+
+        <Section title="정보">
+          <SettingRow label="앱">
+            <span>
+              내 메모장 · 버전 {info ? info.appVersion : '…'}
+            </span>
+          </SettingRow>
+          <SettingRow label="단축키">
+            <ShortcutList />
+          </SettingRow>
+        </Section>
+      </Card>
 
       {restore && (
         <Modal
           title="백업에서 복원"
-          size="sm"
           onClose={() => !restoring && setRestore(null)}
           busy={restoring}
           footer={
             <>
-              <button type="button" className="btn" onClick={() => setRestore(null)} disabled={restoring}>
+              <button type="button" className="pill" onClick={() => setRestore(null)} disabled={restoring}>
                 취소
               </button>
-              <button type="button" className="btn btn-danger" onClick={doRestore} disabled={restoring}>
+              <button type="button" className="pill pill-danger" onClick={doRestore} disabled={restoring}>
                 {restoring ? '복원 중…' : '이 백업으로 복원'}
               </button>
             </>
           }
         >
-          <p>
+          <div className="form">
             <b>{restore.fileName}</b>
-          </p>
-          <ul className="restore-counts">
-            <li>메모 {restore.counts.memos}개</li>
-            <li>할 일 {restore.counts.todos}개</li>
-            <li>일기 {restore.counts.diaries}편</li>
-          </ul>
-          <p className="warning-note">
-            지금 데이터가 이 백업의 내용으로 바뀝니다. 바뀌기 전 데이터는 자동 백업 폴더에 따로 저장해 둡니다. 잠긴 메모는 백업을 만들 때의 비밀번호로 열립니다.
-          </p>
+            <span>
+              메모 {restore.counts.memos}개 · 할 일 {restore.counts.todos}개 · 일기 {restore.counts.diaries}편
+            </span>
+            <p className="note">지금 데이터가 이 백업의 내용으로 바뀝니다. 바뀌기 전 데이터는 자동 백업 폴더에 따로 저장해 둡니다.</p>
+          </div>
         </Modal>
       )}
     </div>

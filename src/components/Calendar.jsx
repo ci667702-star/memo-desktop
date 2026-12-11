@@ -1,4 +1,5 @@
 import { pad, shiftMonth, monthLabel, todayYmd, WEEK } from '../lib/date';
+import { Icon } from './Icon';
 
 /**
  * Month grid used by HOME, TODO and DIARY. `renderMarker(ymd)` draws per-day data.
@@ -15,15 +16,15 @@ export function Calendar({ month, onMonthChange, selected, onSelect, renderMarke
   return (
     <div className={`calendar ${compact ? 'calendar-compact' : ''}`} aria-label={label}>
       <div className="cal-head">
-        <button type="button" className="cal-nav" onClick={() => onMonthChange(shiftMonth(month, -1))} aria-label="이전 달">
-          ◀
+        <button type="button" className="icon-btn" onClick={() => onMonthChange(shiftMonth(month, -1))} aria-label="이전 달">
+          <Icon name="left" />
         </button>
         <span className="cal-title">{monthLabel(month)}</span>
-        <button type="button" className="cal-nav" onClick={() => onMonthChange(shiftMonth(month, 1))} aria-label="다음 달">
-          ▶
+        <button type="button" className="icon-btn" onClick={() => onMonthChange(shiftMonth(month, 1))} aria-label="다음 달">
+          <Icon name="right" />
         </button>
         {month !== today.slice(0, 7) && (
-          <button type="button" className="cal-today" onClick={() => onMonthChange(today.slice(0, 7))}>
+          <button type="button" className="chip" onClick={() => onMonthChange(today.slice(0, 7))}>
             오늘
           </button>
         )}

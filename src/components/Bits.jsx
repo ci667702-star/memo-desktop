@@ -1,30 +1,12 @@
 import { useState } from 'react';
-import { PixelArt } from './Pixel';
-import { CHARACTERS } from '../assets/sprites';
 
-export function EmptyState({ character = 'boo', title, children, action }) {
-  const c = CHARACTERS.find((x) => x.id === character) || CHARACTERS[0];
+export function EmptyState({ title, children, action }) {
   return (
     <div className="empty">
-      <PixelArt grid={c.grid} size={72} className="empty-art" />
       <p className="empty-title">{title}</p>
-      {children && <p className="empty-text">{children}</p>}
+      {children && <p>{children}</p>}
       {action}
     </div>
-  );
-}
-
-export function PageHead({ word, title, children }) {
-  return (
-    <header className="page-head">
-      <div className="page-word" aria-hidden="true">
-        {word}
-      </div>
-      <div className="page-head-row">
-        <h1 className="page-title">{title}</h1>
-        <div className="page-head-tools">{children}</div>
-      </div>
-    </header>
   );
 }
 
@@ -40,14 +22,14 @@ export function Field({ label, error, hint, children, className = '' }) {
 
 export function Segmented({ value, onChange, options, label }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div className="pill-group" role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          className={value === o.value ? 'is-on' : ''}
+          className={`pill pill-sm ${value === o.value ? 'is-on' : ''}`}
           onClick={() => onChange(o.value)}
         >
           {o.label}

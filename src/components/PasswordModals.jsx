@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Modal } from './Modal';
 import { Field } from './Bits';
-import { Icon } from './Pixel';
 import { api } from '../services/api';
 
 /** Asks for the memo-lock password and calls onSubmit(password); keeps the dialog open on errors. */
@@ -25,14 +24,12 @@ export function PasswordModal({ title, description, confirmLabel = '열기', onS
   };
 
   return (
-    <Modal title={title} size="sm" onClose={onClose} busy={busy} tone="field">
-      <form onSubmit={submit} className="password-form">
-        <div className="password-art" aria-hidden="true">
-          <Icon name="lock" size={36} />
-        </div>
-        {description && <p className="password-desc">{description}</p>}
+    <Modal title={title} size="sm" onClose={onClose} busy={busy}>
+      <form onSubmit={submit} className="form">
+        {description && <p style={{ margin: 0 }}>{description}</p>}
         <Field label="비밀번호" error={error}>
           <input
+            className="input"
             type="password"
             value={password}
             autoComplete="current-password"
@@ -42,10 +39,10 @@ export function PasswordModal({ title, description, confirmLabel = '열기', onS
           />
         </Field>
         <div className="form-actions">
-          <button type="button" className="btn btn-on-field" onClick={onClose} disabled={busy}>
+          <button type="button" className="pill" onClick={onClose} disabled={busy}>
             취소
           </button>
-          <button type="submit" className="btn btn-invert" disabled={busy}>
+          <button type="submit" className="pill pill-primary" disabled={busy}>
             {busy ? '확인 중…' : confirmLabel}
           </button>
         </div>
@@ -63,8 +60,8 @@ function validateNew(next, again) {
   return '';
 }
 
-/** First-time password setup for locked memos. */
-export function VaultSetupModal({ onDone, onClose }) {
+/** First-time password setup: one password for the window lock and secret memos. */
+export function VaultSetupModal({ onDone, onClose, reason }) {
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [error, setError] = useState('');
@@ -85,21 +82,23 @@ export function VaultSetupModal({ onDone, onClose }) {
   };
 
   return (
-    <Modal title="메모 잠금 비밀번호 만들기" size="sm" onClose={onClose} busy={busy} tone="field">
-      <form onSubmit={submit} className="password-form">
-        <p className="password-desc">잠긴 메모를 열 때 쓰는 비밀번호입니다. 모든 잠긴 메모가 이 비밀번호 하나로 보호됩니다.</p>
+    <Modal title="비밀번호 만들기" size="sm" onClose={onClose} busy={busy}>
+      <form onSubmit={submit} className="form">
+        <p style={{ margin: 0 }}>
+          {reason ? `${reason} ` : ''}창을 잠그고 풀 때, 비밀 메모를 열 때 이 비밀번호 하나를 씁니다.
+        </p>
         <Field label="새 비밀번호" hint="4~64자">
-          <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" data-autofocus />
+          <input className="input" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" data-autofocus />
         </Field>
         <Field label="한 번 더 입력" error={error}>
-          <input type="password" value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />
+          <input className="input" type="password" value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />
         </Field>
-        <p className="warning-note">{RECOVERY_WARNING}</p>
+        <p className="note">{RECOVERY_WARNING}</p>
         <div className="form-actions">
-          <button type="button" className="btn btn-on-field" onClick={onClose} disabled={busy}>
+          <button type="button" className="pill" onClick={onClose} disabled={busy}>
             취소
           </button>
-          <button type="submit" className="btn btn-invert" disabled={busy}>
+          <button type="submit" className="pill pill-primary" disabled={busy}>
             {busy ? '만드는 중…' : '비밀번호 만들기'}
           </button>
         </div>

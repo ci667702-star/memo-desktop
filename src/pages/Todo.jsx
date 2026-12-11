@@ -1,425 +1,325 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useApp, useShortcut } from '../AppContext';
+import { useShortcut } from '../AppContext';
 import { useFeedback } from '../components/Feedback';
-import { Icon } from '../components/Pixel';
+import { Card, SearchInput } from '../components/Card';
 import { Calendar } from '../components/Calendar';
-import { Modal } from '../components/Modal';
-import { EmptyState, Field, PageHead, Segmented } from '../components/Bits';
-import { api } from '../services/api';
+import { Icon } from '../components/Icon';
 import { useLatestCallback, useLatestOnly } from '../hooks/useLatestCallback';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { api } from '../services/api';
 import { dueLabel, fmtDate, thisMonth, todayYmd } from '../lib/date';
 
-const PRIORITY_OPTIONS = [
-  { value: 'HIGH', label: 'HIGH' },
-  { value: 'NORMAL', label: 'NORMAL' },
-  { value: 'LOW', label: 'LOW' },
-];
-const STATUS_OPTIONS = [
+const STATUS = [
   { value: 'all', label: '전체' },
   { value: 'active', label: '진행 중' },
   { value: 'done', label: '완료' },
+  { value: 'today', label: '오늘' },
 ];
-const ANIM_MS = 560;
+const PRIORITIES = [
+  { value: 'HIGH', label: '중요' },
+  { value: 'NORMAL', label: '보통' },
+  { value: 'LOW', label: '낮음' },
+];
 
-function TodoEditModal({ todo, categories, onClose, onSaved }) {
-  const [initial] = useState(() => ({
+function PriorityPicker({ value, onChange }) {
+  return (
+    <div className="prio-pick" role="radiogroup" aria-label="중요도">
+      {PRIORITIES.map((p) => (
+        <button
+          key={p.value}
+          type="button"
+          role="radio"
+          aria-checked={value === p.value}
+          className={`chip ${value === p.value ? 'is-on' : ''}`}
+          onClick={() => onChange(p.value)}
+        >
+          <span className={`dot dot-xs p-${p.value}`} aria-hidden="true" /> {p.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The row turns into an edit form in place (like "Edit my todos" in the reference). */
+function EditRow({ todo, onDone, onCancel }) {
+  const [form, setForm] = useState(() => ({
     title: todo.title,
     description: todo.description,
     dueDate: todo.dueDate || '',
     priority: todo.priority,
     category: todo.category,
   }));
-  const [form, setForm] = useState(initial);
-  useUnsavedGuard(JSON.stringify(form) !== JSON.stringify(initial));
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const initial = useRef(form);
+  useUnsavedGuard(JSON.stringify(form) !== JSON.stringify(initial.current));
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const submit = async (e) => {
-    e?.preventDefault();
-    if (!form.title.trim()) return setError('할 일을 입력해 주세요.');
-    setBusy(true);
+    e.preventDefault();
+    if (!form.title.trim()) return setError('할 일을 적어 주세요.');
     try {
       await api.todo.update(todo.id, { ...form, dueDate: form.dueDate || null });
-      onSaved();
+      onDone();
     } catch (err) {
       setError(err.message);
-      setBusy(false);
     }
   };
 
   return (
-    <Modal
-      title="할 일 고치기"
-      onClose={onClose}
-      busy={busy}
-      footer={
-        <>
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
+    <li className="row row-edit">
+      <span className={`dot p-${form.priority}`} aria-hidden="true" />
+      <form
+        className="edit-form"
+        onSubmit={submit}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
+      >
+        <input className="input" value={form.title} onChange={(e) => set('title', e.target.value)} maxLength={200} aria-label="할 일" autoFocus />
+        <div className="edit-grid">
+          <input className="input" type="date" value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} aria-label="마감일" />
+          <input className="input" value={form.category} onChange={(e) => set('category', e.target.value)} maxLength={30} placeholder="카테고리" aria-label="카테고리" />
+        </div>
+        <PriorityPicker value={form.priority} onChange={(v) => set('priority', v)} />
+        <input className="input" value={form.description} onChange={(e) => set('description', e.target.value)} maxLength={2000} placeholder="메모 (선택)" aria-label="설명" />
+        {error && <span className="field-error">{error}</span>}
+        <div className="form-actions">
+          <button type="button" className="pill pill-sm" onClick={onCancel}>
             취소
           </button>
-          <button type="button" className="btn btn-primary" onClick={submit} disabled={busy}>
+          <button type="submit" className="pill pill-sm pill-primary">
             저장
           </button>
-        </>
-      }
-    >
-      <form className="form-grid" onSubmit={submit}>
-        <Field label="할 일" error={error} className="span-2">
-          <input value={form.title} maxLength={200} onChange={(e) => set('title', e.target.value)} data-autofocus />
-        </Field>
-        <Field label="설명" className="span-2">
-          <textarea rows={4} value={form.description} maxLength={2000} onChange={(e) => set('description', e.target.value)} />
-        </Field>
-        <Field label="마감일">
-          <input type="date" value={form.dueDate} onChange={(e) => set('dueDate', e.target.value)} />
-        </Field>
-        <Field label="카테고리">
-          <input list="todo-categories-edit" value={form.category} maxLength={30} onChange={(e) => set('category', e.target.value)} />
-          <datalist id="todo-categories-edit">
-            {categories.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </Field>
-        <div className="field span-2">
-          <span className="field-label">우선순위</span>
-          <Segmented value={form.priority} onChange={(v) => set('priority', v)} options={PRIORITY_OPTIONS} label="우선순위" />
         </div>
       </form>
-    </Modal>
+      <span />
+    </li>
   );
 }
 
 export default function Todo({ params }) {
-  const { notify, notifyError, confirm } = useFeedback();
-  const today = todayYmd();
+  const { notify, notifyError } = useFeedback();
   const [status, setStatus] = useState(params.status || 'all');
-  const [date, setDate] = useState(params.date || null);
+  const [date, setDate] = useState(null);
   const [category, setCategory] = useState('');
-  const [queryInput, setQueryInput] = useState('');
   const [query, setQuery] = useState('');
-  const [list, setList] = useState(null);
-  const [stats, setStats] = useState(null);
+  const [debounced, setDebounced] = useState('');
+  const [items, setItems] = useState(null);
   const [categories, setCategories] = useState([]);
-  const [month, setMonth] = useState((params.date || today).slice(0, 7) || thisMonth());
-  const [marks, setMarks] = useState({});
-  const [anim, setAnim] = useState({});
+  const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ title: '', dueDate: params.date || today, priority: 'NORMAL', category: '' });
-  const [formError, setFormError] = useState('');
-  const titleRef = useRef(null);
+  const [picker, setPicker] = useState(false);
+  const [month, setMonth] = useState(thisMonth());
+  const [marks, setMarks] = useState({});
+  const addRef = useRef(null);
   const searchRef = useRef(null);
-
   const isLatest = useLatestOnly();
-  const loadList = useCallback(() => {
-    const current = isLatest();
-    return api.todo.list({ status, date, category, query }).then((items) => current() && setList(items));
-  }, [status, date, category, query, isLatest]);
-  const loadSide = useCallback(
-    () =>
-      Promise.all([api.todo.stats(today), api.todo.categories(), api.todo.calendar(month)]).then(([s, c, cal]) => {
-        setStats(s);
-        setCategories(c);
-        setMarks(Object.fromEntries(cal.map((x) => [x.date, x])));
-      }),
-    [today, month]
-  );
-  const reload = useLatestCallback(() => Promise.all([loadList(), loadSide()]).catch(notifyError));
+  const today = todayYmd();
 
   useEffect(() => {
-    loadList().catch(notifyError);
-  }, [loadList, notifyError]);
-  useEffect(() => {
-    loadSide().catch(notifyError);
-  }, [loadSide, notifyError]);
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(queryInput.trim()), 200);
+    const t = setTimeout(() => setDebounced(query.trim()), 200);
     return () => clearTimeout(t);
-  }, [queryInput]);
+  }, [query]);
+
+  const load = useCallback(async () => {
+    const latest = isLatest();
+    const filters = { status: status === 'today' ? 'all' : status, category, query: debounced };
+    const day = status === 'today' ? today : date;
+    if (day) filters.date = day;
+    const [list, cats] = await Promise.all([api.todo.list(filters), api.todo.categories()]);
+    if (!latest()) return;
+    setItems(list);
+    setCategories(cats);
+  }, [status, date, category, debounced, today, isLatest]);
   useEffect(() => {
-    if (params.compose) titleRef.current?.focus();
+    load().catch(notifyError);
+  }, [load, notifyError]);
+  const reload = useLatestCallback(() => load().catch(notifyError));
+
+  useEffect(() => {
+    if (!picker) return;
+    api.todo
+      .calendar(month)
+      .then((rows) => setMarks(Object.fromEntries(rows.map((r) => [r.date, r]))))
+      .catch(notifyError);
+  }, [picker, month, notifyError]);
+
+  useEffect(() => {
+    if (params.compose) addRef.current?.focus();
   }, [params.compose]);
 
-  useShortcut('new', () => titleRef.current?.focus());
+  useShortcut('new', () => addRef.current?.focus());
   useShortcut('find', () => searchRef.current?.focus());
 
   const add = async (e) => {
     e.preventDefault();
-    if (!form.title.trim()) {
-      setFormError('할 일을 입력해 주세요.');
-      titleRef.current?.focus();
-      return;
-    }
+    const title = draft.trim();
+    if (!title) return;
     try {
-      await api.todo.create({ ...form, dueDate: form.dueDate || null });
-      setForm((f) => ({ ...f, title: '' }));
-      setFormError('');
-      notify('할 일을 추가했습니다.');
+      await api.todo.create({ title, dueDate: (status === 'today' ? today : date) || today, category: category || undefined });
+      setDraft('');
       reload();
     } catch (err) {
-      setFormError(err.message);
+      notifyError(err);
     }
   };
 
   const toggle = async (t) => {
-    if (anim[t.id]) return;
-    const next = !t.isCompleted;
-    setAnim((a) => ({ ...a, [t.id]: next ? 'done' : 'undo' }));
     try {
-      await api.todo.toggle(t.id, next);
+      await api.todo.toggle(t.id);
+      reload();
     } catch (err) {
       notifyError(err);
     }
-    setTimeout(() => {
-      setAnim((a) => {
-        const { [t.id]: _, ...rest } = a;
-        return rest;
-      });
-      reload();
-    }, ANIM_MS);
   };
 
   const remove = async (t) => {
-    const ok = await confirm({
-      title: '할 일 삭제',
-      message: `‘${t.title}’을(를) 휴지통으로 옮길까요?`,
-      confirmLabel: '휴지통으로',
-      danger: true,
-    });
-    if (!ok) return;
     try {
       await api.todo.remove(t.id);
       reload();
       notify({
-        message: '할 일을 휴지통으로 옮겼습니다.',
-        action: {
-          label: '되돌리기',
-          onClick: () => api.trash.restore('todo', t.id).then(reload).then(() => notify('할 일을 되살렸습니다.')).catch(notifyError),
-        },
+        message: `"${t.title}"을(를) 지웠습니다.`,
+        action: { label: '되돌리기', onClick: () => api.trash.restore('todo', t.id).then(() => reload()).catch(notifyError) },
       });
     } catch (err) {
       notifyError(err);
     }
   };
 
-  const filtersActive = status !== 'all' || date || category || query;
+  const doneCount = items ? items.filter((t) => t.isCompleted).length : 0;
+  const filtered = Boolean(date || category || debounced || status !== 'all');
 
   return (
-    <div className="todo-page">
-      <PageHead word="Todo" title="할 일">
-        {stats && (
-          <dl className="stat-strip">
-            <div>
-              <dt>오늘</dt>
-              <dd>
-                {stats.todayDone}/{stats.todayTotal}
-              </dd>
-            </div>
-            <div>
-              <dt>남은 일</dt>
-              <dd>{stats.activeTotal}</dd>
-            </div>
-            <div>
-              <dt>완료</dt>
-              <dd>{stats.doneTotal}</dd>
-            </div>
-            {stats.overdue > 0 && (
-              <div className="is-warn">
-                <dt>마감 지남</dt>
-                <dd>{stats.overdue}</dd>
-              </div>
-            )}
-          </dl>
-        )}
-      </PageHead>
-
-      <div className="todo-columns">
-        <section className="todo-main">
-          <form className="quick-add" onSubmit={add}>
-            <div className="quick-add-row">
-              <input
-                ref={titleRef}
-                className="quick-add-title"
-                value={form.title}
-                maxLength={200}
-                placeholder="할 일을 적고 Enter"
-                aria-label="새 할 일"
-                aria-invalid={Boolean(formError)}
-                onChange={(e) => {
-                  setForm((f) => ({ ...f, title: e.target.value }));
-                  if (formError) setFormError('');
-                }}
-              />
-              <button type="submit" className="btn btn-primary">
-                <Icon name="plus" /> 추가
-              </button>
-            </div>
-            <div className="quick-add-row quick-add-opts">
-              <label className="inline-field">
-                마감일
-                <input type="date" value={form.dueDate} onChange={(e) => setForm((f) => ({ ...f, dueDate: e.target.value }))} />
-              </label>
-              <Segmented
-                value={form.priority}
-                onChange={(v) => setForm((f) => ({ ...f, priority: v }))}
-                options={PRIORITY_OPTIONS}
-                label="우선순위"
-              />
-              <label className="inline-field">
-                카테고리
-                <input
-                  list="todo-categories"
-                  value={form.category}
-                  maxLength={30}
-                  placeholder="일반"
-                  onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                />
-              </label>
-              <datalist id="todo-categories">
-                {categories.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </div>
-            {formError && <p className="field-error">{formError}</p>}
-          </form>
-
-          <div className="filter-bar">
-            <Segmented value={status} onChange={setStatus} options={STATUS_OPTIONS} label="상태" />
+    <div className="list-page">
+      <div className="page-tools">
+        <div className="pill-group" role="radiogroup" aria-label="상태">
+          {STATUS.map((s) => (
             <button
+              key={s.value}
               type="button"
-              className={`chip ${date === today ? 'is-on' : ''}`}
-              aria-pressed={date === today}
-              onClick={() => setDate((d) => (d === today ? null : today))}
+              role="radio"
+              aria-checked={status === s.value}
+              className={`pill pill-sm ${status === s.value ? 'is-on' : ''}`}
+              onClick={() => {
+                setStatus(s.value);
+                if (s.value === 'today') setDate(null);
+              }}
             >
-              오늘 할 일
+              {s.label}
             </button>
-            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="카테고리 필터">
-              <option value="">모든 카테고리</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <div className="search search-small">
-              <Icon name="search" size={12} />
-              <input
-                ref={searchRef}
-                type="search"
-                value={queryInput}
-                onChange={(e) => setQueryInput(e.target.value)}
-                placeholder="할 일 찾기"
-                aria-label="할 일 검색"
-              />
-            </div>
-          </div>
-          {date && (
-            <p className="date-chip">
-              <Icon name="calendar" size={12} /> {fmtDate(date)} 마감인 할 일
-              <button type="button" onClick={() => setDate(null)} aria-label="날짜 필터 해제">
-                ×
-              </button>
-            </p>
-          )}
-
-          {list && list.length === 0 ? (
-            filtersActive ? (
-              <EmptyState character="momo" title="이 조건에 맞는 할 일이 없어요.">
-                다른 날짜나 상태를 골라 보세요.
-              </EmptyState>
-            ) : (
-              <EmptyState character="disk" title="할 일 목록이 비어 있어요.">
-                위 입력창에 첫 할 일을 적어 보세요.
-              </EmptyState>
-            )
-          ) : (
-            <ul className="todo-list">
-              {(list || []).map((t) => {
-                const a = anim[t.id];
-                const done = a ? a === 'done' : t.isCompleted;
-                const overdue = !t.isCompleted && t.dueDate && t.dueDate < today;
-                return (
-                  <li key={t.id} className={`todo-card prio-${t.priority.toLowerCase()} ${done ? 'is-done' : ''} ${a ? `anim-${a}` : ''}`}>
-                    <button
-                      type="button"
-                      className="todo-check"
-                      role="checkbox"
-                      aria-checked={done}
-                      aria-label={`${t.title} ${done ? '완료 취소' : '완료로 표시'}`}
-                      onClick={() => toggle(t)}
-                    >
-                      <Icon name="check" size={14} />
-                    </button>
-                    <div className="todo-body">
-                      <p className="todo-title">{t.title}</p>
-                      {t.description && <p className="todo-desc">{t.description}</p>}
-                      <p className="todo-meta">
-                        <span className={`prio-stamp prio-${t.priority.toLowerCase()}`}>{t.priority}</span>
-                        <span className="todo-cat">{t.category}</span>
-                        {t.dueDate && (
-                          <span className={`todo-due ${overdue ? 'is-overdue' : ''}`}>
-                            {fmtDate(t.dueDate)} · {dueLabel(t.dueDate, today)}
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                    <span className="done-stamp" aria-hidden="true">
-                      DONE
-                    </span>
-                    <div className="todo-actions">
-                      <button type="button" className="icon-btn" onClick={() => setEditing(t)} aria-label={`${t.title} 고치기`}>
-                        <Icon name="edit" size={12} />
-                      </button>
-                      <button type="button" className="icon-btn" onClick={() => remove(t)} aria-label={`${t.title} 삭제`}>
-                        <Icon name="trash" size={12} />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <aside className="todo-side">
-          <div className="win">
-            <h2 className="win-bar">날짜별 할 일</h2>
-            <div className="win-body">
+          ))}
+        </div>
+        <span className="topbar-spacer" />
+        <div className="pop-wrap">
+          <button type="button" className={`pill pill-sm ${date ? 'is-on' : ''}`} onClick={() => setPicker((p) => !p)} aria-expanded={picker}>
+            <Icon name="filter" size={15} /> {date ? fmtDate(date) : '날짜'}
+          </button>
+          {picker && (
+            <div className="popover" role="dialog" aria-label="날짜 고르기">
               <Calendar
                 month={month}
                 onMonthChange={setMonth}
                 selected={date}
-                onSelect={setDate}
-                label="할 일 달력"
+                onSelect={(d) => {
+                  setDate(d);
+                  if (d && status === 'today') setStatus('all');
+                  setPicker(false);
+                }}
                 renderMarker={(ymd) =>
-                  marks[ymd] ? (
-                    <span className={`cal-count ${marks[ymd].done === marks[ymd].total ? 'is-done' : ''}`}>
-                      {marks[ymd].done}/{marks[ymd].total}
-                    </span>
-                  ) : null
+                  marks[ymd] && <i className="mini-dot" style={{ background: marks[ymd].done === marks[ymd].total ? 'var(--green)' : 'var(--yellow)' }} />
                 }
               />
-              <p className="cal-legend">날짜를 누르면 그날 마감인 할 일만 보여요. 한 번 더 누르면 해제돼요.</p>
+              {date && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    setDate(null);
+                    setPicker(false);
+                  }}
+                >
+                  날짜 조건 지우기
+                </button>
+              )}
             </div>
-          </div>
-        </aside>
+          )}
+        </div>
+        <select className="select select-sm" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="카테고리">
+          <option value="">모든 카테고리</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <div className="tool-search">
+          <SearchInput value={query} onChange={setQuery} inputRef={searchRef} placeholder="할 일 찾기…" label="할 일 찾기" />
+        </div>
       </div>
 
-      {editing && (
-        <TodoEditModal
-          todo={editing}
-          categories={categories}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            notify('할 일을 저장했습니다.');
-            reload();
-          }}
-        />
-      )}
+      <Card
+        title="할 일"
+        className="todo-card"
+        right={
+          <form onSubmit={add} style={{ width: '100%' }}>
+            <input ref={addRef} className="input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="할 일 추가… (Enter)" aria-label="할 일 추가" maxLength={200} />
+          </form>
+        }
+        footer={<span className="muted">{items ? `${items.length}개 · 완료 ${doneCount}개 · 동그라미를 누르면 완료돼요` : ''}</span>}
+      >
+        {items && items.length === 0 ? (
+          <div className="empty">
+            <p className="empty-title">{filtered ? '조건에 맞는 할 일이 없어요' : '할 일을 추가해 보세요'}</p>
+            <p>오른쪽 위 칸에 적고 Enter를 누르면 바로 추가돼요.</p>
+          </div>
+        ) : (
+          <ul className="rows">
+            {(items || []).map((t) =>
+              editing === t.id ? (
+                <EditRow
+                  key={t.id}
+                  todo={t}
+                  onCancel={() => setEditing(null)}
+                  onDone={() => {
+                    setEditing(null);
+                    reload();
+                  }}
+                />
+              ) : (
+                <li key={t.id} className={`row todo-row ${t.isCompleted ? 'is-done' : ''}`}>
+                  <button
+                    type="button"
+                    className={`dot p-${t.priority}`}
+                    onClick={() => toggle(t)}
+                    aria-pressed={t.isCompleted}
+                    aria-label={`${t.title} ${t.isCompleted ? '완료 취소' : '완료'}`}
+                  >
+                    {t.isCompleted && <Icon name="check" size={13} />}
+                  </button>
+                  <div className="row-main" onDoubleClick={() => setEditing(t.id)}>
+                    <div className="row-title">{t.title}</div>
+                    <div className={`row-sub ${!t.isCompleted && t.dueDate && t.dueDate < today ? 'danger-text' : ''}`}>
+                      {t.dueDate ? `${fmtDate(t.dueDate)} · ${dueLabel(t.dueDate, today)}` : '마감 없음'} · {t.category}
+                      {t.description ? ` · ${t.description}` : ''}
+                    </div>
+                  </div>
+                  <div className="row-tools">
+                    <button type="button" className="icon-btn" onClick={() => setEditing(t.id)} aria-label={`${t.title} 고치기`} title="고치기">
+                      <Icon name="pencil" />
+                    </button>
+                    <button type="button" className="icon-btn danger" onClick={() => remove(t)} aria-label={`${t.title} 지우기`} title="지우기">
+                      <Icon name="trash" />
+                    </button>
+                  </div>
+                </li>
+              )
+            )}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }

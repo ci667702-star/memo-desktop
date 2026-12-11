@@ -13,6 +13,7 @@ const { registerTodoIpc } = require('./ipc/todo.ipc');
 const { registerDiaryIpc } = require('./ipc/diary.ipc');
 const { registerSettingsIpc } = require('./ipc/settings.ipc');
 const { registerAppIpc, ALLOWED_WHILE_LOCKED } = require('./ipc/app.ipc');
+const { chromeColors } = require('./window-colors');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || null;
 const IS_DEV = !app.isPackaged && Boolean(DEV_URL);
@@ -112,6 +113,7 @@ function start() {
 function createWindow() {
   const saved = ctx.settings.getInternal('windowBounds');
   const bounds = saved && saved.width >= 1024 && saved.height >= 680 ? saved : { width: 1280, height: 820 };
+  const colors = chromeColors(ctx.settings.getAll());
 
   mainWindow = new BrowserWindow({
     ...bounds,
@@ -120,9 +122,9 @@ function createWindow() {
     show: false,
     title: 'Retro Personal Desktop',
     icon: ICON,
-    backgroundColor: '#1111FF',
+    backgroundColor: colors.color,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#111111', symbolColor: '#FFFFFF', height: 34 },
+    titleBarOverlay: { ...colors, height: 56 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
