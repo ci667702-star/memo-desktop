@@ -20,7 +20,7 @@ function MoodPicker({ value, onChange }) {
     <div className="mood-picker" role="radiogroup" aria-label="기분">
       {MOODS.map((m) => (
         <button key={m} type="button" role="radio" aria-checked={value === m} className={`mood-opt ${value === m ? 'is-on' : ''}`} onClick={() => onChange(m)} title={MOOD_LABELS[m]}>
-          <MoodIcon mood={m} size={28} withTitle={false} />
+          <MoodIcon mood={m} size={22} withTitle={false} />
           <span>{MOOD_LABELS[m]}</span>
         </button>
       ))}
@@ -98,6 +98,7 @@ export default function Diary({ params }) {
   const [tags, setTags] = useState([]);
   const [editor, setEditor] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [sideOpen, setSideOpen] = useState(false); // narrow window only: calendar and filters folded away
   const [picked, setPicked] = useState([]);
   const [exporting, setExporting] = useState(null);
   const ids = useRef(new Map());
@@ -209,12 +210,17 @@ export default function Diary({ params }) {
 
   const togglePick = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const activeId = editor ? editor.id : null;
+  // Narrow window: one pane at a time. Leaving the entry saves first, then shows the list.
+  const backToList = useLatestCallback(async () => {
+    await autosave.flush();
+    setEditor(null);
+  });
 
   return (
     <div className="diary-page">
       <div className="page-tools">
         <button type="button" className="pill pill-primary" onClick={compose}>
-          <Icon name="plus" size={16} /> 새 일기
+          <Icon name="plus" size={14} /> 새 일기
         </button>
         <span className="topbar-spacer" />
         <button
@@ -229,17 +235,29 @@ export default function Diary({ params }) {
           {picking ? `고르는 중 · ${picked.length}편` : '골라서 내보내기'}
         </button>
         <button type="button" className="pill pill-sm" onClick={() => setExporting({ ids: picking ? picked : [] })}>
-          <Icon name="export" size={15} /> 내보내기
+          <Icon name="export" size={14} /> 내보내기
         </button>
       </div>
 
-      <div className="diary-cols pane-split">
+      <div className={`diary-cols pane-split ${editor ? 'has-open' : ''}`}>
         <Card
           title="일기장"
           className="diary-list-card"
+          left={
+            <button
+              type="button"
+              className={`icon-btn narrow-only ${date || mood || tag ? 'has-filter' : ''}`}
+              onClick={() => setSideOpen((o) => !o)}
+              aria-pressed={sideOpen}
+              aria-label="달력과 필터"
+              title="달력과 필터"
+            >
+              <Icon name="calendar" />
+            </button>
+          }
           right={<SearchInput value={query} onChange={setQuery} inputRef={searchRef} placeholder="찾기…" label="일기 찾기" />}
         >
-          <div className="diary-side">
+          <div className={`diary-side ${sideOpen ? 'is-open' : ''}`}>
             <Calendar
               month={month}
               onMonthChange={setMonth}
@@ -250,7 +268,7 @@ export default function Diary({ params }) {
             <div className="chips" aria-label="기분으로 거르기">
               {MOODS.map((m) => (
                 <button key={m} type="button" className={`chip chip-mood ${mood === m ? 'is-on' : ''}`} aria-pressed={mood === m} onClick={() => setMood(mood === m ? null : m)} title={MOOD_LABELS[m]}>
-                  <MoodIcon mood={m} size={16} withTitle={false} /> {MOOD_LABELS[m]}
+                  <MoodIcon mood={m} size={14} withTitle={false} /> {MOOD_LABELS[m]}
                 </button>
               ))}
             </div>
@@ -277,7 +295,7 @@ export default function Diary({ params }) {
                     {picking ? (
                       <input type="checkbox" className="pick" checked={picked.includes(d.id)} onChange={() => togglePick(d.id)} aria-label={`${d.title} 고르기`} />
                     ) : (
-                      <MoodIcon mood={d.mood} size={22} />
+                      <MoodIcon mood={d.mood} size={19} />
                     )}
                     <button type="button" className="row-main row-button" onClick={() => (picking ? togglePick(d.id) : open(d.id))}>
                       <div className="row-title">{d.title}</div>
@@ -299,7 +317,7 @@ export default function Diary({ params }) {
             <div className="empty sheet-empty">
               <p className="empty-title">왼쪽에서 일기를 고르거나 새로 쓰세요</p>
               <button type="button" className="pill" onClick={compose}>
-                <Icon name="plus" size={16} /> 새 일기
+                <Icon name="plus" size={14} /> 새 일기
               </button>
             </div>
           </Card>
@@ -307,6 +325,11 @@ export default function Diary({ params }) {
           <Card
             title={editor.data.entryDate ? fmtDate(editor.data.entryDate) : '일기'}
             className="diary-sheet"
+            left={
+              <button type="button" className="icon-btn narrow-only" onClick={backToList} aria-label="목록으로" title="목록으로">
+                <Icon name="left" />
+              </button>
+            }
             right={
               <>
                 <button

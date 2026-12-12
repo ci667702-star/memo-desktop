@@ -68,7 +68,7 @@ export default function Trash() {
             비우기
           </button>
         }
-        footer={<span className="muted">지운 메모·할 일·일기는 설정한 기간이 지나면 저절로 사라져요.</span>}
+        footer={<span className="muted">지운 항목은 설정한 기간이 지나면 사라져요.</span>}
       >
         {items && items.length === 0 ? (
           <div className="empty">
@@ -78,18 +78,20 @@ export default function Trash() {
           <ul className="rows">
             {(items || []).map((it) => (
               <li key={`${it.kind}-${it.id}`} className="row trash-row">
-                <span className="chip">{KIND[it.kind]}</span>
+                <span className="dot plain" aria-hidden="true">
+                  {it.locked && <Icon name="lock" size={11} />}
+                </span>
                 <div className="row-main">
                   <div className="row-title">
-                    {it.locked && <Icon name="lock" size={14} />} {it.locked ? '잠긴 메모' : it.title}
+                    {it.locked ? '잠긴 메모' : it.title}
                   </div>
                   <div className="row-sub">
-                    {fmtStamp(it.deletedAt)}에 지움 · {it.daysLeft}일 뒤 완전히 사라짐
+                    {KIND[it.kind]} · {fmtStamp(it.deletedAt)}에 지움 · {it.daysLeft}일 남음
                   </div>
                 </div>
                 <div className="row-tools">
                   <button type="button" className="pill pill-sm" onClick={() => restore(it)}>
-                    <Icon name="restore" size={15} /> 되살리기
+                    <Icon name="restore" size={14} /> 되살리기
                   </button>
                   <button type="button" className="icon-btn danger" onClick={() => purge(it)} aria-label="완전히 지우기" title="완전히 지우기">
                     <Icon name="trash" />

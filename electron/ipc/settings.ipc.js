@@ -8,7 +8,7 @@ const backup = require('../services/backup.service');
 const { getSchemaVersion, stamp } = require('../database/migrate');
 const { LATEST_SCHEMA_VERSION } = require('../database/migrations');
 const { AppError, ErrorCodes } = require('../errors');
-const { chromeColors } = require('../window-colors');
+const { chromeColors, TITLE_BAR_HEIGHT } = require('../window-colors');
 
 function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger }) {
   handle('settings:getAll', () => ctx.settings.getAll());
@@ -20,7 +20,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
       if (win && !win.isDestroyed()) {
         const colors = chromeColors(all);
         win.setBackgroundColor(colors.color);
-        if (process.platform !== 'darwin') win.setTitleBarOverlay({ ...colors, height: 56 });
+        if (process.platform !== 'darwin') win.setTitleBarOverlay({ ...colors, height: TITLE_BAR_HEIGHT });
       }
     }
     if (key === 'trashRetentionDays') ctx.purgeExpiredTrash();

@@ -133,7 +133,7 @@ function RecentMemos() {
       className="home-card"
       right={
         <button type="button" className="pill" onClick={() => navigate('memo', { compose: true })}>
-          <Icon name="plus" size={16} /> 새 메모
+          <Icon name="plus" size={14} /> 새 메모
         </button>
       }
       footer={

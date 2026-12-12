@@ -215,7 +215,7 @@ export default function Todo({ params }) {
         <span className="topbar-spacer" />
         <div className="pop-wrap">
           <button type="button" className={`pill pill-sm ${date ? 'is-on' : ''}`} onClick={() => setPicker((p) => !p)} aria-expanded={picker}>
-            <Icon name="filter" size={15} /> {date ? fmtDate(date) : '날짜'}
+            <Icon name="filter" size={14} /> {date ? fmtDate(date) : '날짜'}
           </button>
           {picker && (
             <div className="popover" role="dialog" aria-label="날짜 고르기">

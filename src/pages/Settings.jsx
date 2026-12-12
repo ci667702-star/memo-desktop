@@ -34,7 +34,7 @@ function SettingRow({ label, children }) {
   );
 }
 
-function PasswordForm({ initialized, onDone }) {
+function PasswordForm({ initialized, onDone, onCancel }) {
   const { notify } = useFeedback();
   const [form, setForm] = useState({ current: '', next: '', again: '' });
   const [error, setError] = useState('');
@@ -64,17 +64,20 @@ function PasswordForm({ initialized, onDone }) {
     <form className="form password-panel" onSubmit={submit}>
       {initialized && (
         <Field label="지금 비밀번호">
-          <input className="input" type="password" value={form.current} onChange={(e) => set('current', e.target.value)} autoComplete="current-password" />
+          <input className="input" type="password" value={form.current} onChange={(e) => set('current', e.target.value)} autoComplete="current-password" autoFocus />
         </Field>
       )}
       <Field label="새 비밀번호" hint="4~64자">
-        <input className="input" type="password" value={form.next} onChange={(e) => set('next', e.target.value)} autoComplete="new-password" />
+        <input className="input" type="password" value={form.next} onChange={(e) => set('next', e.target.value)} autoComplete="new-password" autoFocus={!initialized} />
       </Field>
       <Field label="한 번 더 입력" error={error}>
         <input className="input" type="password" value={form.again} onChange={(e) => set('again', e.target.value)} autoComplete="new-password" />
       </Field>
       {!initialized && <p className="note">{RECOVERY_WARNING}</p>}
-      <div>
+      <div className="pill-group">
+        <button type="button" className="pill" onClick={onCancel} disabled={busy}>
+          취소
+        </button>
         <button type="submit" className="pill pill-primary" disabled={busy}>
           {busy ? '저장 중…' : initialized ? '비밀번호 바꾸기' : '비밀번호 만들기'}
         </button>
@@ -89,6 +92,7 @@ export default function Settings() {
   const [info, setInfo] = useState(null);
   const [restore, setRestore] = useState(null);
   const [restoring, setRestoring] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
 
   useEffect(() => {
     api.system.info().then(setInfo).catch(notifyError);
@@ -170,10 +174,23 @@ export default function Settings() {
           note="창 잠금은 화면을 막는 잠금입니다. 일반 메모·할 일·일기는 파일에 그대로 저장되고, 파일 자체를 암호화하는 것은 비밀 메모뿐이에요."
         >
           <SettingRow label="비밀번호">
-            <span>{initialized ? '만들어져 있어요. 창 잠금과 비밀 메모에 같이 씁니다.' : '아직 없어요. 만들면 Ctrl+L로 창을 잠글 수 있어요.'}</span>
-          </SettingRow>
-          <SettingRow label={initialized ? '비밀번호 바꾸기' : '비밀번호 만들기'}>
-            <PasswordForm initialized={initialized} onDone={refreshVault} />
+            {pwOpen ? (
+              <PasswordForm
+                initialized={initialized}
+                onCancel={() => setPwOpen(false)}
+                onDone={() => {
+                  setPwOpen(false);
+                  refreshVault();
+                }}
+              />
+            ) : (
+              <div className="set-inline">
+                <span>{initialized ? '만들어져 있어요. 창 잠금과 비밀 메모에 같이 씁니다.' : '아직 없어요. 만들면 Ctrl+L로 창을 잠글 수 있어요.'}</span>
+                <button type="button" className="pill pill-sm" onClick={() => setPwOpen(true)}>
+                  {initialized ? '비밀번호 바꾸기' : '비밀번호 만들기'}
+                </button>
+              </div>
+            )}
           </SettingRow>
           <SettingRow label="자동 잠금">
             <select className="select select-sm" value={settings.autoLockMinutes} onChange={(e) => change('autoLockMinutes')(Number(e.target.value))} aria-label="자동 잠금">
@@ -186,7 +203,7 @@ export default function Settings() {
           </SettingRow>
           <SettingRow label="지금 잠그기">
             <button type="button" className="pill" onClick={lockNow}>
-              <Icon name="lock" size={16} /> 창 잠그기 <kbd>Ctrl+L</kbd>
+              <Icon name="lock" size={14} /> 창 잠그기 <kbd>Ctrl+L</kbd>
             </button>
           </SettingRow>
         </Section>
@@ -224,7 +241,7 @@ export default function Settings() {
             <div className="path-line">
               <code>{info ? info.userDataPath : '…'}</code>
               <button type="button" className="pill pill-sm" onClick={() => api.system.openDataFolder().catch(notifyError)}>
-                <Icon name="folder" size={15} /> 폴더 열기
+                <Icon name="folder" size={14} /> 폴더 열기
               </button>
             </div>
           </SettingRow>

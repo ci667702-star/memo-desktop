@@ -13,7 +13,7 @@ const { registerTodoIpc } = require('./ipc/todo.ipc');
 const { registerDiaryIpc } = require('./ipc/diary.ipc');
 const { registerSettingsIpc } = require('./ipc/settings.ipc');
 const { registerAppIpc, ALLOWED_WHILE_LOCKED } = require('./ipc/app.ipc');
-const { chromeColors } = require('./window-colors');
+const { chromeColors, MIN_SIZE, TITLE_BAR_HEIGHT } = require('./window-colors');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || null;
 const IS_DEV = !app.isPackaged && Boolean(DEV_URL);
@@ -112,19 +112,19 @@ function start() {
 
 function createWindow() {
   const saved = ctx.settings.getInternal('windowBounds');
-  const bounds = saved && saved.width >= 1024 && saved.height >= 680 ? saved : { width: 1280, height: 820 };
+  const bounds = saved && saved.width >= MIN_SIZE.width && saved.height >= MIN_SIZE.height ? saved : { width: 1040, height: 720 };
   const colors = chromeColors(ctx.settings.getAll());
 
   mainWindow = new BrowserWindow({
     ...bounds,
-    minWidth: 1024,
-    minHeight: 680,
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     show: false,
     title: '내 메모장',
     icon: ICON,
     backgroundColor: colors.color,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { ...colors, height: 56 },
+    titleBarOverlay: { ...colors, height: TITLE_BAR_HEIGHT },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

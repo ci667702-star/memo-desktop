@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 
@@ -7,8 +8,63 @@ const NAV = [
   { id: 'todo', label: '할 일', key: '3' },
   { id: 'diary', label: '일기', key: '4' },
 ];
+const EXTRA = [
+  { id: 'trash', label: '휴지통', icon: 'trash' },
+  { id: 'settings', label: '설정', icon: 'settings' },
+];
 
-/** Desk-level bar: page pills on the left, trash/settings/lock on the right. Doubles as the drag area. */
+/** In a narrow window the page pills fold into one button that opens this list. */
+function NavMenu({ page, onNavigate }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [open]);
+  const current = [...NAV, ...EXTRA].find((n) => n.id === page);
+  const go = (id) => {
+    setOpen(false);
+    onNavigate(id);
+  };
+  return (
+    <div className="nav-menu" ref={ref}>
+      <button type="button" className="pill" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon name="menu" size={14} /> {current ? current.label : '메뉴'}
+      </button>
+      {open && (
+        <ul className="popover nav-pop" role="menu" aria-label="메뉴">
+          {[...NAV, ...EXTRA].map((n) => (
+            <li key={n.id} role="none">
+              <button type="button" role="menuitem" className={`nav-item ${page === n.id ? 'is-on' : ''}`} onClick={() => go(n.id)}>
+                <span>{n.label}</span>
+                {n.key && <kbd>Ctrl+{n.key}</kbd>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Top bar and drag area. Wide: page pills, trash, settings, lock. Narrower: trash/settings/lock
+ * lose their labels. Narrowest: the page pills fold into a menu button.
+ */
 export function TopBar({ page, onNavigate, onLock }) {
   return (
     <header className="topbar">
@@ -18,7 +74,7 @@ export function TopBar({ page, onNavigate, onLock }) {
         <i />
       </span>
       <span className="brand">내 메모장</span>
-      <nav className="pill-group" aria-label="메뉴">
+      <nav className="pill-group nav-full" aria-label="메뉴">
         {NAV.map((n) => (
           <button
             key={n.id}
@@ -32,15 +88,23 @@ export function TopBar({ page, onNavigate, onLock }) {
           </button>
         ))}
       </nav>
+      <NavMenu page={page} onNavigate={onNavigate} />
       <span className="topbar-spacer" />
-      <button type="button" className={`pill ${page === 'trash' ? 'is-on' : ''}`} onClick={() => onNavigate('trash')}>
-        <Icon name="trash" size={16} /> 휴지통
-      </button>
-      <button type="button" className={`pill ${page === 'settings' ? 'is-on' : ''}`} onClick={() => onNavigate('settings')}>
-        <Icon name="settings" size={16} /> 설정
-      </button>
-      <button type="button" className="pill pill-primary" onClick={onLock} title="창 전체를 잠급니다 (Ctrl+L)">
-        <Icon name="lock" size={16} /> 잠금 <kbd>Ctrl+L</kbd>
+      {EXTRA.map((n) => (
+        <button
+          key={n.id}
+          type="button"
+          className={`pill nav-full ${page === n.id ? 'is-on' : ''}`}
+          aria-label={n.label}
+          aria-current={page === n.id ? 'page' : undefined}
+          title={n.label}
+          onClick={() => onNavigate(n.id)}
+        >
+          <Icon name={n.icon} size={14} /> <span className="pill-label">{n.label}</span>
+        </button>
+      ))}
+      <button type="button" className="pill pill-primary" onClick={onLock} aria-label="잠금" title="창 전체를 잠급니다 (Ctrl+L)">
+        <Icon name="lock" size={14} /> <span className="pill-label">잠금</span> <kbd>Ctrl+L</kbd>
       </button>
     </header>
   );

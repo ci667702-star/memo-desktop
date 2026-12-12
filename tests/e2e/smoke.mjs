@@ -310,10 +310,32 @@ try {
     assert((await call('memo', 'list', { query: '장보기' })).length === 1, 'memo not restored');
   });
 
+  await step('Tiny window: menu button, one pane at a time, back button saves', async () => {
+    const min = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize());
+    assert(min[0] <= 360 && min[1] <= 420, `minimum window size too large: ${min}`);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(360, 440));
+    await win.waitForFunction(() => innerWidth <= 360);
+    await win.locator('.nav-menu > button').click();
+    await win.getByRole('menuitem', { name: '메모' }).click();
+    await win.locator('.memo-list-card').waitFor();
+    assert(!(await win.locator('.memo-sheet').isVisible()), 'sheet shown beside the list in a tiny window');
+    await win.locator('.memo-row', { hasText: '장보기 목록' }).locator('.row-button').click();
+    await win.getByLabel('내용').waitFor();
+    assert(!(await win.locator('.memo-list-card').isVisible()), 'list still shown with a memo open');
+    await win.getByLabel('내용').fill('작은 창에서 고친 내용');
+    await win.getByRole('button', { name: '목록으로' }).click();
+    await win.locator('.memo-list-card').waitFor();
+    assert((await call('memo', 'list', { query: '작은 창에서' })).length === 1, 'edit made in a tiny window was not saved by the back button');
+    await shot('10-tiny-memo');
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1040, 720));
+    await win.waitForFunction(() => innerWidth >= 1000);
+  });
+
   await step('SETTINGS: dark theme, password change', async () => {
     await go('settings');
     await win.getByRole('radio', { name: '어둡게' }).click();
     await win.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    await win.getByRole('button', { name: '비밀번호 바꾸기' }).click();
     await win.getByLabel('지금 비밀번호').fill(PW);
     await win.getByLabel('새 비밀번호').fill(NEW_PW);
     await win.getByLabel('한 번 더 입력').fill(NEW_PW);

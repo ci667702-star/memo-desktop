@@ -3,13 +3,14 @@
 .danger-text { color: var(--danger) !important; }
 .row-button { border: none; background: none; padding: 0; text-align: left; width: 100%; color: inherit; cursor: pointer; }
 .row-time { color: var(--muted); font-size: 0.85em; white-space: nowrap; }
-.page-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: none; padding: 10px 20px; border-bottom: 2px dotted var(--edge); }
-.tool-search { width: 220px; }
-.select-sm { width: auto; min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+.page-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; padding: 7px 14px; border-bottom: 2px dotted var(--edge); }
+.tool-search { width: 200px; }
+.select-sm { width: auto; min-height: 28px; padding-top: 4px; padding-bottom: 4px; }
 /* Every page fills the window; cards become flat panes. */
 .stage .card { border: none; border-radius: 0; box-shadow: none; }
 /* Same head height in every pane, so side-by-side panes share one straight rule. */
-.stage .card-head { height: 68px; padding-top: 0; padding-bottom: 0; }
+.stage .card-head { height: 50px; padding-top: 0; padding-bottom: 0; }
+.stage .card-foot { min-height: 46px; padding-top: 0; padding-bottom: 0; }
 .list-page, .diary-page { display: flex; flex-direction: column; }
 .list-page > .card { flex: 1; }
 .single-page { display: flex; }
@@ -24,46 +25,45 @@
 .home-card .card-title { text-align: left; }
 
 /* ── Memo ────────────────────────────────────────────── */
-.memo-page { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
-.list-tools { display: grid; gap: 10px; padding: 14px 18px 4px; }
-.memo-rows .row { padding: 10px 8px; gap: 12px; }
+.memo-page { display: grid; grid-template-columns: minmax(230px, 320px) minmax(0, 1fr); }
+.list-tools { display: grid; gap: 8px; padding: 10px 14px 2px; }
+.memo-rows .row { padding: 7px 6px; gap: 10px; }
 .memo-row .row-title { font-size: 1em; font-weight: 600; }
 .row-fav { color: #e0a100; display: inline-flex; }
-.memo-list-card .card-foot { border-top-style: solid; border-top-width: var(--bw); }
-.sheet { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 22px 28px 12px; }
-.sheet-title { font-size: 1.5em; font-weight: 700; padding-bottom: 10px; border-bottom: 2px dotted var(--edge); }
-.sheet-content { flex: 1; min-height: 200px; resize: none; line-height: 1.75; font-size: 1.04em; }
+.sheet { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 14px 20px 10px; }
+.sheet-title { font-size: 1.25em; font-weight: 700; padding-bottom: 8px; border-bottom: 2px dotted var(--edge); }
+.sheet-content { flex: 1; min-height: 120px; resize: none; line-height: 1.7; font-size: 1em; }
 .sheet-empty, .sheet-locked { height: 100%; align-content: center; }
 .sheet-locked .icon { color: var(--ink); }
 .memo-sheet.is-secret .card-head { background: var(--field); }
-.cat-field { display: inline-flex; align-items: center; gap: 8px; min-width: 180px; }
-.cat-field .bare { width: 140px; font-weight: 600; }
+.cat-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cat-field .bare { width: 120px; font-weight: 600; }
 
 /* ── Todo ────────────────────────────────────────────── */
 .todo-card .card-head { grid-template-columns: auto auto minmax(0, 1fr); }
 .todo-row .row-main { cursor: default; }
 .row-edit { align-items: start; }
 .row-edit > .dot { margin-top: 9px; }
-.edit-form { display: grid; gap: 10px; }
-.edit-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px; }
+.edit-form { display: grid; gap: 8px; }
+.edit-grid { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px; }
 .prio-pick { display: flex; gap: 6px; flex-wrap: wrap; }
 .dot-xs { width: 12px; height: 12px; border-width: 1.5px; }
 
 /* ── Diary ───────────────────────────────────────────── */
-.diary-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+.diary-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); }
 .diary-list-card .card-head { grid-template-columns: auto auto minmax(0, 1fr); }
-.diary-side { display: grid; gap: 12px; padding: 14px 18px 6px; border-bottom: 2px dotted var(--edge); }
+.diary-side { display: grid; gap: 10px; padding: 10px 14px 6px; border-bottom: 2px dotted var(--edge); }
 .chip-mood { padding-left: 4px; }
-.diary-rows .row { padding: 10px 8px; gap: 12px; }
+.diary-rows .row { padding: 7px 6px; gap: 10px; }
 .diary-row .row-title { font-weight: 600; font-size: 1em; }
 .pick { width: 20px; height: 20px; accent-color: #111; }
 .mood-picker { display: flex; flex-wrap: wrap; gap: 6px; }
-.mood-opt { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 2px solid transparent; border-radius: 999px; background: none; font-size: 0.9em; }
+.mood-opt { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border: 2px solid transparent; border-radius: 999px; background: none; font-size: 0.86em; }
 .mood-opt:hover { background: var(--hover); }
 .mood-opt.is-on { border-color: var(--edge); background: var(--field); font-weight: 700; }
 .input-date { width: auto; min-height: 32px; padding: 2px 10px; }
-.export-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.export-choice { flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; white-space: normal; text-align: left; }
+.export-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.export-choice { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; white-space: normal; text-align: left; }
 .export-choice b { font-size: 1.2em; }
 .export-choice span { font-weight: 400; font-size: 0.88em; color: var(--muted); }
 .tag-input-wrap { display: grid; gap: 4px; }
@@ -74,17 +74,18 @@
 .tag-chip button { border: none; background: none; padding: 0 4px; font-weight: 700; }
 
 /* ── Settings ────────────────────────────────────────── */
-.settings-card .card-body { padding: 4px 32px 20px; }
+.settings-card .card-body { padding: 2px 20px 16px; }
 .settings-card .set-section { max-width: 860px; }
-.set-section { padding: 18px 0; border-bottom: 2px dotted var(--edge); }
+.set-section { padding: 14px 0; border-bottom: 2px dotted var(--edge); }
 .set-section:last-child { border-bottom: none; }
-.set-section h3 { margin: 0 0 12px; font-size: 1.08em; }
-.set-body { display: grid; gap: 14px; }
-.set-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; }
-.set-label { font-weight: 600; padding-top: 6px; }
+.set-section h3 { margin: 0 0 10px; font-size: 1em; }
+.set-body { display: grid; gap: 12px; }
+.set-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: start; }
+.set-label { font-weight: 600; padding-top: 3px; }
 .set-control { min-width: 0; }
 .set-note { margin: 12px 0 0; color: var(--muted); font-size: 0.88em; }
 .password-panel { max-width: 380px; }
+.set-inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .path-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .path-line code { background: var(--field); border: 2px solid var(--edge); border-radius: 8px; padding: 4px 10px; font-size: 0.86em; word-break: break-all; }
 .shortcut-list { padding: 0; }
@@ -95,8 +96,31 @@
 .trash-row .row-title .icon { vertical-align: -2px; }
 
 /* ── Narrow windows ──────────────────────────────────── */
-@media (max-width: 1100px) {
-  .tool-search { width: 170px; }
+@media (max-width: 1000px) {
+  .tool-search { width: 160px; }
 }
-.diary-side .cal-day, .diary-side .cal-blank { aspect-ratio: auto; height: 32px; }
-.popover .cal-day, .popover .cal-blank { aspect-ratio: auto; height: 32px; }
+/* One pane at a time: the list, or the open memo/diary with a back button. Home stacks. */
+@media (max-width: 700px) {
+  .memo-page, .diary-cols { grid-template-columns: minmax(0, 1fr); }
+  .pane-split > .card + .card { border-left: none; }
+  .memo-page.has-open > .memo-list-card, .diary-cols.has-open > .diary-list-card { display: none; }
+  .memo-page:not(.has-open) > .memo-sheet, .diary-cols:not(.has-open) > .diary-sheet { display: none; }
+  .home { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .home > .card + .card { border-top: var(--bw) solid var(--edge); }
+  .home-card .card-head { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.6fr); }
+  .diary-side:not(.is-open) { display: none; }
+}
+@media (max-width: 560px) {
+  .tool-search { width: auto; flex: 1 1 140px; order: 10; }
+  .page-tools .select-sm { order: 9; }
+  .page-tools .topbar-spacer { display: none; }
+  .set-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .set-label { padding-top: 0; }
+  .edit-grid { grid-template-columns: minmax(0, 1fr); }
+  .export-choices { grid-template-columns: minmax(0, 1fr); }
+  .rows { padding-left: 10px; padding-right: 10px; }
+  .sheet { padding: 12px 14px 8px; }
+  .settings-card .card-body { padding: 2px 14px 12px; }
+}
+.diary-side .cal-day, .diary-side .cal-blank { aspect-ratio: auto; height: 28px; }
+.popover .cal-day, .popover .cal-blank { aspect-ratio: auto; height: 28px; }

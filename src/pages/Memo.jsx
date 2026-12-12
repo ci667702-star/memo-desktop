@@ -232,18 +232,29 @@ export default function Memo({ params }) {
     }
   };
 
+  // Narrow window: one pane at a time. Leaving the sheet saves first, then shows the list.
+  const backToList = useLatestCallback(async () => {
+    await autosave.flush();
+    setEditor(null);
+  });
+  const back = (
+    <button type="button" className="icon-btn narrow-only" onClick={backToList} aria-label="목록으로" title="목록으로">
+      <Icon name="left" />
+    </button>
+  );
+
   const activeId = editor ? editor.id : null;
   const chips = [{ type: 'all', label: '전체' }, { type: 'fav', label: '★ 즐겨찾기' }, ...categories.map((c) => ({ type: 'cat', value: c, label: c }))];
 
   return (
-    <div className="memo-page pane-split">
+    <div className={`memo-page pane-split ${editor ? 'has-open' : ''}`}>
       <Card
         title="메모"
         className="memo-list-card"
         right={null}
         footer={
           <button type="button" className="pill" onClick={compose} style={{ width: '100%', justifyContent: 'center' }}>
-            <Icon name="plus" size={16} /> 새 메모 <kbd>Ctrl+N</kbd>
+            <Icon name="plus" size={14} /> 새 메모 <kbd>Ctrl+N</kbd>
           </button>
         }
       >
@@ -279,7 +290,7 @@ export default function Memo({ params }) {
                   </div>
                 </button>
                 <span className="row-fav" aria-label={m.isFavorite ? '즐겨찾기' : undefined}>
-                  {m.isFavorite && <Icon name="starOn" size={16} />}
+                  {m.isFavorite && <Icon name="starOn" size={14} />}
                 </span>
               </li>
             ))}
@@ -292,14 +303,14 @@ export default function Memo({ params }) {
           <div className="empty sheet-empty">
             <p className="empty-title">왼쪽에서 메모를 고르거나 새로 쓰세요</p>
             <button type="button" className="pill" onClick={compose}>
-              <Icon name="plus" size={16} /> 새 메모
+              <Icon name="plus" size={14} /> 새 메모
             </button>
           </div>
         </Card>
       ) : editor.closed ? (
-        <Card title="잠긴 메모" className="memo-sheet">
+        <Card title="잠긴 메모" className="memo-sheet" left={back}>
           <div className="empty sheet-locked">
-            <Icon name="lock" size={44} />
+            <Icon name="lock" size={34} />
             <p className="empty-title">비밀 메모입니다</p>
             <p>제목과 내용은 암호화되어 있어요. 비밀번호를 넣으면 열립니다.</p>
             <button type="button" className="pill pill-primary" onClick={openSecret} data-autofocus>
@@ -311,6 +322,7 @@ export default function Memo({ params }) {
         <Card
           title={editor.isLocked ? '비밀 메모 · 열림' : editor.id ? '메모' : '새 메모'}
           className={`memo-sheet ${editor.isLocked ? 'is-secret' : ''}`}
+          left={back}
           right={
             <>
               <button type="button" className={`icon-btn ${editor.isFavorite ? 'is-on' : ''}`} onClick={toggleFavorite} aria-pressed={editor.isFavorite} title="즐겨찾기" aria-label="즐겨찾기">
