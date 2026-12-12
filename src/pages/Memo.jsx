@@ -236,7 +236,7 @@ export default function Memo({ params }) {
   const chips = [{ type: 'all', label: '전체' }, { type: 'fav', label: '★ 즐겨찾기' }, ...categories.map((c) => ({ type: 'cat', value: c, label: c }))];
 
   return (
-    <div className="memo-page">
+    <div className="memo-page pane-split">
       <Card
         title="메모"
         className="memo-list-card"

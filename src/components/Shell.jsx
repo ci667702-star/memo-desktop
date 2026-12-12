@@ -12,6 +12,11 @@ const NAV = [
 export function TopBar({ page, onNavigate, onLock }) {
   return (
     <header className="topbar">
+      <span className="dots" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
       <span className="brand">내 메모장</span>
       <nav className="pill-group" aria-label="메뉴">
         {NAV.map((n) => (

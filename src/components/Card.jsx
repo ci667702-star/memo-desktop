@@ -1,19 +1,12 @@
 /**
- * The window-like card from the reference: three dots, a centered title, an optional control
- * on the right, a thick rule under the head, then a scrolling body.
+ * A pane of the window: a centered title, optional controls on either side, a thick rule
+ * under the head, then a scrolling body. The three dots live once in the top bar.
  */
 export function Card({ title, left, right, children, footer, className = '', bodyClassName = '', as: Tag = 'section', ...rest }) {
   return (
     <Tag className={`card ${className}`} aria-label={typeof title === 'string' ? title : undefined} {...rest}>
       <header className="card-head">
-        <div className="card-head-left">
-          <span className="dots" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          {left}
-        </div>
+        <div className="card-head-left">{left}</div>
         <h2 className="card-title">{title}</h2>
         <div className="card-head-right">{right}</div>
       </header>

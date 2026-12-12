@@ -3,23 +3,28 @@
 .danger-text { color: var(--danger) !important; }
 .row-button { border: none; background: none; padding: 0; text-align: left; width: 100%; color: inherit; cursor: pointer; }
 .row-time { color: var(--muted); font-size: 0.85em; white-space: nowrap; }
-.page-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: none; }
+.page-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: none; padding: 10px 20px; border-bottom: 2px dotted var(--edge); }
 .tool-search { width: 220px; }
 .select-sm { width: auto; min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
-.list-page, .diary-page { display: flex; flex-direction: column; gap: 18px; }
+/* Every page fills the window; cards become flat panes. */
+.stage .card { border: none; border-radius: 0; box-shadow: none; }
+/* Same head height in every pane, so side-by-side panes share one straight rule. */
+.stage .card-head { height: 68px; padding-top: 0; padding-bottom: 0; }
+.list-page, .diary-page { display: flex; flex-direction: column; }
 .list-page > .card { flex: 1; }
-.single-page { display: flex; justify-content: center; }
-.single-page > .card { width: min(920px, 100%); }
+.single-page { display: flex; }
+.single-page > .card { flex: 1; }
+.pane-split > .card + .card { border-left: var(--bw) solid var(--edge); }
 .save-state { color: var(--muted); font-size: 0.88em; white-space: nowrap; }
 .save-state.is-saved::before { content: '✓ '; }
 
 /* ── Home: two cards fill the window ─────────────────── */
-.home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .home-card .card-head { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr); }
 .home-card .card-title { text-align: left; }
 
 /* ── Memo ────────────────────────────────────────────── */
-.memo-page { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 32px; }
+.memo-page { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
 .list-tools { display: grid; gap: 10px; padding: 14px 18px 4px; }
 .memo-rows .row { padding: 10px 8px; gap: 12px; }
 .memo-row .row-title { font-size: 1em; font-weight: 600; }
@@ -35,7 +40,7 @@
 .cat-field .bare { width: 140px; font-weight: 600; }
 
 /* ── Todo ────────────────────────────────────────────── */
-.todo-card .card-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr); }
+.todo-card .card-head { grid-template-columns: auto auto minmax(0, 1fr); }
 .todo-row .row-main { cursor: default; }
 .row-edit { align-items: start; }
 .row-edit > .dot { margin-top: 9px; }
@@ -45,7 +50,7 @@
 .dot-xs { width: 12px; height: 12px; border-width: 1.5px; }
 
 /* ── Diary ───────────────────────────────────────────── */
-.diary-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 32px; }
+.diary-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
 .diary-list-card .card-head { grid-template-columns: auto auto minmax(0, 1fr); }
 .diary-side { display: grid; gap: 12px; padding: 14px 18px 6px; border-bottom: 2px dotted var(--edge); }
 .chip-mood { padding-left: 4px; }
@@ -69,7 +74,8 @@
 .tag-chip button { border: none; background: none; padding: 0 4px; font-weight: 700; }
 
 /* ── Settings ────────────────────────────────────────── */
-.settings-card .card-body { padding: 4px 28px 20px; }
+.settings-card .card-body { padding: 4px 32px 20px; }
+.settings-card .set-section { max-width: 860px; }
 .set-section { padding: 18px 0; border-bottom: 2px dotted var(--edge); }
 .set-section:last-child { border-bottom: none; }
 .set-section h3 { margin: 0 0 12px; font-size: 1.08em; }
@@ -79,7 +85,6 @@
 .set-control { min-width: 0; }
 .set-note { margin: 12px 0 0; color: var(--muted); font-size: 0.88em; }
 .password-panel { max-width: 380px; }
-.swatch { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #111; display: inline-block; }
 .path-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .path-line code { background: var(--field); border: 2px solid var(--edge); border-radius: 8px; padding: 4px 10px; font-size: 0.86em; word-break: break-all; }
 .shortcut-list { padding: 0; }
@@ -91,7 +96,6 @@
 
 /* ── Narrow windows ──────────────────────────────────── */
 @media (max-width: 1100px) {
-  .home, .memo-page, .diary-cols { gap: 22px; }
   .tool-search { width: 170px; }
 }
 .diary-side .cal-day, .diary-side .cal-blank { aspect-ratio: auto; height: 32px; }

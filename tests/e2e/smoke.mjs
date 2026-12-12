@@ -110,6 +110,8 @@ try {
 
   await step('HOME shows only two cards: today and recent memos', async () => {
     await win.locator('.home').waitFor();
+    const bg = await win.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    assert(bg === 'rgb(250, 243, 230)', `window background is not the card colour: ${bg}`);
     const titles = await win.locator('.home .card-title').allInnerTexts();
     assert(titles.length === 2 && titles[0].includes('오늘 할 일') && titles[1].includes('최근 메모'), `home cards: ${titles}`);
     await win.getByLabel('오늘 할 일 추가').fill('치과 예약 전화');
@@ -308,11 +310,10 @@ try {
     assert((await call('memo', 'list', { query: '장보기' })).length === 1, 'memo not restored');
   });
 
-  await step('SETTINGS: dark theme, desk colour, password change', async () => {
+  await step('SETTINGS: dark theme, password change', async () => {
     await go('settings');
     await win.getByRole('radio', { name: '어둡게' }).click();
-    await win.getByRole('radio', { name: '민트' }).click();
-    await win.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.dataset.accent === 'mint');
+    await win.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
     await win.getByLabel('지금 비밀번호').fill(PW);
     await win.getByLabel('새 비밀번호').fill(NEW_PW);
     await win.getByLabel('한 번 더 입력').fill(NEW_PW);

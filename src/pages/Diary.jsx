@@ -233,7 +233,7 @@ export default function Diary({ params }) {
         </button>
       </div>
 
-      <div className="diary-cols">
+      <div className="diary-cols pane-split">
         <Card
           title="일기장"
           className="diary-list-card"

@@ -174,7 +174,7 @@ function RecentMemos() {
 
 export default function Home() {
   return (
-    <div className="home">
+    <div className="home pane-split">
       <TodayTodos />
       <RecentMemos />
     </div>

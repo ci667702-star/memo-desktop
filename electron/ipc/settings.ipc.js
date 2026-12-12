@@ -15,7 +15,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
   handle('settings:set', (key, value) => {
     const all = ctx.settings.set(key, value);
     if (key === 'autoLockMinutes') ctx.appLock.setAutoLockMinutes(all.autoLockMinutes);
-    if (key === 'theme' || key === 'accent') {
+    if (key === 'theme') {
       const win = getWindow();
       if (win && !win.isDestroyed()) {
         const colors = chromeColors(all);

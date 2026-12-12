@@ -9,13 +9,6 @@ import { ShortcutList } from '../components/Shell';
 import { Icon } from '../components/Icon';
 import { api } from '../services/api';
 
-const DESKS = [
-  { value: 'peach', label: '피치', color: '#f6cab0' },
-  { value: 'mint', label: '민트', color: '#bfe6d3' },
-  { value: 'sky', label: '하늘', color: '#bfd9f2' },
-  { value: 'lavender', label: '라벤더', color: '#d9cdf2' },
-];
-
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -157,22 +150,6 @@ export default function Settings() {
                 { value: 'dark', label: '어둡게' },
               ]}
             />
-          </SettingRow>
-          <SettingRow label="책상 색">
-            <div className="pill-group" role="radiogroup" aria-label="책상 색">
-              {DESKS.map((d) => (
-                <button
-                  key={d.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.accent === d.value}
-                  className={`pill pill-sm ${settings.accent === d.value ? 'is-on' : ''}`}
-                  onClick={() => change('accent')(d.value)}
-                >
-                  <i className="swatch" style={{ background: d.color }} aria-hidden="true" /> {d.label}
-                </button>
-              ))}
-            </div>
           </SettingRow>
           <SettingRow label="글자 크기">
             <Segmented

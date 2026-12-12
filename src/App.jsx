@@ -20,7 +20,6 @@ const TOUCH_EVERY_MS = 30000;
 function applySettings(s) {
   const root = document.documentElement;
   root.dataset.theme = s.theme;
-  root.dataset.accent = s.accent;
   root.dataset.size = s.fontSize;
 }
 
