@@ -1,268 +1,221 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp, useShortcut } from '../AppContext';
 import { useFeedback } from '../components/Feedback';
-import { Icon } from '../components/Pixel';
-import { EmptyState, PageHead } from '../components/Bits';
+import { Card, SearchInput } from '../components/Card';
+import { Icon } from '../components/Icon';
 import { PasswordModal, VaultSetupModal } from '../components/PasswordModals';
-import { api } from '../services/api';
-import { useLatestCallback, useLatestOnly } from '../hooks/useLatestCallback';
+import { useAutosave, SAVE_LABEL } from '../hooks/useAutosave';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { useLatestCallback, useLatestOnly } from '../hooks/useLatestCallback';
+import { api } from '../services/api';
 import { fmtStamp } from '../lib/date';
 
-const blank = (category = '') => ({ title: '', content: '', category, isFavorite: false });
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const DEFAULT_CATEGORY = '일반';
+let sessionSeq = 0;
 
-function fromDetail(d) {
-  const data = { title: d.title, content: d.content, category: d.category, isFavorite: d.isFavorite };
-  return { mode: 'edit', id: d.id, isLocked: d.isLocked, createdAt: d.createdAt, updatedAt: d.updatedAt, data, original: data };
-}
+const blankData = (category) => ({ title: '', content: '', category: category || DEFAULT_CATEGORY });
+const isEmpty = (d) => !d.title.trim() && !d.content.trim();
 
 export default function Memo({ params }) {
   const { vault, refreshVault } = useApp();
-  const { notify, notifyError, confirm } = useFeedback();
-  const [queryInput, setQueryInput] = useState('');
-  const [filters, setFilters] = useState({ query: '', category: '', favoritesOnly: false });
-  const [list, setList] = useState(null);
+  const { notify, notifyError } = useFeedback();
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [filter, setFilter] = useState({ type: 'all' });
+  const [items, setItems] = useState(null);
   const [categories, setCategories] = useState([]);
+  // editor: { session, id, isLocked, isFavorite, data, closed } — closed = secret memo not opened yet
   const [editor, setEditor] = useState(null);
   const [modal, setModal] = useState(null);
-  const [saving, setSaving] = useState(false);
   const searchRef = useRef(null);
-  const titleRef = useRef(null);
-
+  const contentRef = useRef(null);
+  const ids = useRef(new Map()); // editor session -> memo id, filled when a draft is first saved
   const isLatest = useLatestOnly();
-  const load = useCallback(async () => {
-    const current = isLatest();
-    const [items, cats] = await Promise.all([api.memo.list(filters), api.memo.categories()]);
-    if (!current()) return;
-    setList(items);
-    setCategories(cats);
-  }, [filters, isLatest]);
-  // For modal/toast callbacks: always reload with the filters on screen now.
-  const reload = useLatestCallback(() => load().catch(notifyError));
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 200);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const load = useCallback(async () => {
+    const latest = isLatest();
+    const f = { query: debounced };
+    if (filter.type === 'fav') f.favoritesOnly = true;
+    if (filter.type === 'cat') f.category = filter.value;
+    const [list, cats] = await Promise.all([api.memo.list(f), api.memo.categories()]);
+    if (!latest()) return;
+    setItems(list);
+    setCategories(cats);
+  }, [debounced, filter, isLatest]);
   useEffect(() => {
     load().catch(notifyError);
   }, [load, notifyError]);
+  const reload = useLatestCallback(() => load().catch(notifyError));
 
-  useEffect(() => {
-    const t = setTimeout(() => setFilters((f) => (f.query === queryInput.trim() ? f : { ...f, query: queryInput.trim() })), 200);
-    return () => clearTimeout(t);
-  }, [queryInput]);
-
-  const dirty = Boolean(editor && !same(editor.data, editor.original));
-  const dirtyRef = useRef(false);
-  dirtyRef.current = dirty;
-  useUnsavedGuard(dirty);
-
-  const guardDiscard = useCallback(
-    async () =>
-      !dirtyRef.current ||
-      confirm({
-        title: '저장하지 않은 변경',
-        message: '저장하지 않은 내용이 있습니다. 저장하지 않고 넘어갈까요?',
-        confirmLabel: '저장하지 않고 이동',
-        danger: true,
-      }),
-    [confirm]
+  const save = useCallback(
+    async (session, data) => {
+      const id = ids.current.get(session);
+      if (id) {
+        await api.memo.update(id, data);
+      } else {
+        if (isEmpty(data)) return;
+        const created = await api.memo.create(data);
+        ids.current.set(session, created.id);
+        setEditor((e) => (e && e.session === session ? { ...e, id: created.id, createdAt: created.createdAt } : e));
+      }
+      reload();
+    },
+    [reload]
   );
 
-  const ensureVault = (then) => {
-    if (vault?.initialized) then();
-    else
-      setModal({
-        type: 'setup',
-        then: async () => {
-          await refreshVault();
-          notify('비밀번호를 만들었습니다.');
-          then();
-        },
-      });
+  const autosave = useAutosave({
+    docKey: editor ? editor.session : 'none',
+    value: editor && !editor.closed ? editor.data : null,
+    enabled: Boolean(editor && !editor.closed),
+    save: (data) => save(editor.session, data),
+    onError: notifyError,
+  });
+  useUnsavedGuard(autosave.status === 'dirty' || autosave.status === 'saving' || autosave.status === 'error');
+
+  const startEditor = (memo, extra = {}) => {
+    const session = ++sessionSeq;
+    if (memo.id) ids.current.set(session, memo.id);
+    setEditor({
+      session,
+      id: memo.id || null,
+      isLocked: Boolean(memo.isLocked),
+      isFavorite: Boolean(memo.isFavorite),
+      createdAt: memo.createdAt,
+      closed: false,
+      data: { title: memo.title || '', content: memo.content || '', category: memo.category || DEFAULT_CATEGORY },
+      ...extra,
+    });
   };
 
-  const openDetail = (d) => {
-    setEditor(fromDetail(d));
-    setTimeout(() => titleRef.current?.focus(), 0);
-  };
+  const compose = useLatestCallback(async () => {
+    await autosave.flush();
+    startEditor({ category: filter.type === 'cat' ? filter.value : DEFAULT_CATEGORY });
+    setTimeout(() => contentRef.current?.focus(), 0);
+  });
 
-  const askUnlock = (id) =>
+  const open = useLatestCallback(async (item) => {
+    await autosave.flush();
+    try {
+      if (item.isLocked && !item.sessionOpen) {
+        startEditor({ id: item.id, isLocked: true, isFavorite: item.isFavorite, category: item.category }, { closed: true });
+        return;
+      }
+      startEditor(await api.memo.get(item.id));
+    } catch (err) {
+      notifyError(err);
+    }
+  });
+
+  useEffect(() => {
+    if (params.compose) compose();
+    else if (params.openId) api.memo.list({}).then((list) => {
+      const item = list.find((m) => m.id === params.openId);
+      if (item) open(item);
+    }).catch(notifyError);
+    // run once per navigation
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params._k]);
+
+  useShortcut('new', compose);
+  useShortcut('find', () => searchRef.current?.focus());
+  useShortcut('save', () => autosave.flush());
+
+  const setField = (key, value) => setEditor((e) => ({ ...e, data: { ...e.data, [key]: value } }));
+
+  const openSecret = () =>
     setModal({
-      type: 'password',
-      title: '잠긴 메모 열기',
-      description: '이 메모는 잠겨 있습니다. 비밀번호를 입력하면 이번 세션 동안 열립니다.',
+      kind: 'password',
+      title: '비밀 메모 열기',
       confirmLabel: '열기',
       onSubmit: async (pw) => {
-        const d = await api.memo.unlock(id, pw);
+        const detail = await api.memo.unlock(editor.id, pw);
         setModal(null);
-        openDetail(d);
+        startEditor(detail);
         refreshVault();
         reload();
       },
     });
 
-  const openMemo = async (item) => {
-    if (editor && editor.id === item.id) return;
-    if (!(await guardDiscard())) return;
-    if (item.isLocked && !item.sessionOpen) return askUnlock(item.id);
-    try {
-      openDetail(await api.memo.get(item.id));
-    } catch (err) {
-      if (err.code === 'LOCKED') askUnlock(item.id);
-      else notifyError(err);
-    }
+  const needPassword = (then) => {
+    if (vault && vault.initialized) return then();
+    setModal({ kind: 'setup', then });
   };
 
-  const startNew = async () => {
-    if (!(await guardDiscard())) return;
-    const data = blank(filters.category);
-    setEditor({ mode: 'new', data, original: data, lockOnSave: false });
-    setTimeout(() => titleRef.current?.focus(), 0);
-  };
-
-  // Deep links from HOME / ARCHIVE
-  const handledParams = useRef(false);
-  useEffect(() => {
-    if (handledParams.current || !list) return;
-    handledParams.current = true;
-    if (params.compose) startNew();
-    else if (params.openId) {
-      const item = list.find((m) => m.id === params.openId);
-      if (item) openMemo(item);
-      else notify({ type: 'error', message: '메모를 찾을 수 없습니다. 삭제되었을 수 있습니다.' });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list]);
-
-  const editorRef = useRef(editor);
-  editorRef.current = editor;
-  useEffect(() => {
-    const onLocked = () => {
-      const e = editorRef.current;
-      if (e && e.isLocked) {
-        if (!same(e.data, e.original)) {
-          notify({ type: 'error', message: '비밀 메모가 잠기면서 저장하지 않은 변경 내용이 사라졌습니다.' });
-        }
-        setEditor(null);
-      }
-      setModal(null);
-      reload();
-    };
-    window.addEventListener('retro:vault-locked', onLocked);
-    return () => window.removeEventListener('retro:vault-locked', onLocked);
-  }, [notify, reload]);
-
-  const setField = (key, value) => setEditor((e) => ({ ...e, data: { ...e.data, [key]: value } }));
-
-  const afterLockedChange = () => {
-    refreshVault();
-    reload();
-  };
-
-  const save = async () => {
-    if (!editor || saving) return;
-    const data = editor.data;
-    if (data.title.length > 200) return notify({ type: 'error', message: '제목은 200자 이하로 입력해 주세요.' });
-    if (editor.mode === 'new' && editor.lockOnSave) {
-      return ensureVault(() =>
-        setModal({
-          type: 'password',
-          title: '비밀 메모로 저장',
-          description: '비밀번호를 확인한 뒤 메모를 암호화해서 저장합니다. 저장 후에는 잠긴 상태가 됩니다.',
-          confirmLabel: '잠그고 저장',
-          onSubmit: async (pw) => {
-            await api.memo.create({ ...data, locked: true, password: pw });
-            setModal(null);
-            setEditor(null);
-            notify('비밀 메모를 암호화해서 저장했습니다.');
-            reload();
-          },
-        })
-      );
-    }
-    setSaving(true);
-    try {
-      const d = editor.mode === 'new' ? await api.memo.create(data) : await api.memo.update(editor.id, data);
-      setEditor(fromDetail(d));
-      notify('메모를 저장했습니다.');
-      reload();
-    } catch (err) {
-      if (err.code === 'LOCKED') {
-        setEditor(null);
-        refreshVault();
-      }
-      notifyError(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const lockExisting = () => {
-    if (dirty) return notify({ type: 'error', message: '먼저 변경 내용을 저장해 주세요. 저장한 메모만 잠글 수 있습니다.' });
-    ensureVault(() =>
+  const lockMemo = async () => {
+    await autosave.flush();
+    const id = ids.current.get(editor.session);
+    if (!id) return notify({ type: 'error', message: '내용을 먼저 적어 주세요. 빈 메모는 잠글 수 없습니다.' });
+    needPassword(() =>
       setModal({
-        type: 'password',
-        title: '이 메모 잠그기',
-        description: '잠근 메모는 암호화되어 저장되고, 목록과 검색에서 제목과 내용이 숨겨집니다.',
+        kind: 'password',
+        title: '비밀 메모로 잠그기',
+        description: '내용을 암호화해서 저장합니다. 열 때마다 비밀번호가 필요합니다.',
         confirmLabel: '잠그기',
         onSubmit: async (pw) => {
-          await api.memo.lock(editor.id, pw);
+          const item = await api.memo.lock(id, pw);
           setModal(null);
-          setEditor(null);
-          notify('메모를 잠갔습니다. 이제 비밀번호로만 열 수 있습니다.');
-          afterLockedChange();
+          startEditor({ ...item, title: '', content: '' }, { closed: true });
+          reload();
         },
       })
     );
   };
 
   const relock = async () => {
-    if (!(await guardDiscard())) return;
+    await autosave.flush();
     try {
       await api.memo.relock(editor.id);
-      setEditor(null);
-      notify({ type: 'info', message: '메모를 다시 잠갔습니다.' });
-      afterLockedChange();
+      setEditor((e) => ({ ...e, closed: true, data: blankData(e.data.category) }));
+      refreshVault();
+      reload();
     } catch (err) {
       notifyError(err);
     }
   };
 
   const removeLock = async () => {
-    if (dirty) return notify({ type: 'error', message: '먼저 변경 내용을 저장해 주세요.' });
-    const ok = await confirm({
-      title: '잠금 완전히 해제',
-      message: '이 메모의 암호화를 풀고 일반 메모로 저장합니다. 목록과 검색에 제목과 내용이 보이게 됩니다.',
-      confirmLabel: '계속',
-    });
-    if (!ok) return;
+    await autosave.flush();
     setModal({
-      type: 'password',
-      title: '잠금 해제',
-      description: '비밀번호를 확인하면 잠금을 해제합니다.',
-      confirmLabel: '잠금 해제',
+      kind: 'password',
+      title: '잠금 풀기',
+      description: '이 메모를 다시 일반 메모(암호화하지 않음)로 저장합니다.',
+      confirmLabel: '잠금 풀기',
       onSubmit: async (pw) => {
-        const d = await api.memo.removeLock(editor.id, pw);
+        const detail = await api.memo.removeLock(editor.id, pw);
         setModal(null);
-        openDetail(d);
-        notify('잠금을 해제했습니다. 이제 일반 메모입니다.');
-        afterLockedChange();
+        startEditor(detail);
+        refreshVault();
+        reload();
       },
     });
   };
 
+  const toggleFavorite = async () => {
+    await autosave.flush();
+    const id = ids.current.get(editor.session);
+    if (!id) return;
+    try {
+      await api.memo.setFavorite(id, !editor.isFavorite);
+      setEditor((e) => ({ ...e, isFavorite: !e.isFavorite }));
+      reload();
+    } catch (err) {
+      notifyError(err);
+    }
+  };
+
   const remove = async () => {
-    const ok = await confirm({
-      title: '메모 삭제',
-      message: '이 메모를 휴지통으로 옮길까요? 휴지통에서 일정 기간 동안 되살릴 수 있습니다.',
-      confirmLabel: '휴지통으로',
-      danger: true,
-    });
-    if (!ok) return;
-    const id = editor.id;
+    await autosave.flush();
+    const id = ids.current.get(editor.session);
+    setEditor(null);
+    if (!id) return;
     try {
       await api.memo.remove(id);
-      setEditor(null);
-      afterLockedChange();
+      reload();
       notify({
         message: '메모를 휴지통으로 옮겼습니다.',
         action: {
@@ -271,7 +224,6 @@ export default function Memo({ params }) {
             api.trash
               .restore('memo', id)
               .then(() => reload())
-              .then(() => notify('메모를 되살렸습니다.'))
               .catch(notifyError),
         },
       });
@@ -280,262 +232,162 @@ export default function Memo({ params }) {
     }
   };
 
-  const toggleFavorite = async (item) => {
-    try {
-      const updated = await api.memo.setFavorite(item.id, !item.isFavorite);
-      if (editor && editor.id === item.id) {
-        setEditor((e) => ({
-          ...e,
-          data: { ...e.data, isFavorite: updated.isFavorite },
-          original: { ...e.original, isFavorite: updated.isFavorite },
-        }));
-      }
-      reload();
-    } catch (err) {
-      notifyError(err);
-    }
-  };
-
-  const closeEditor = async () => {
-    if (!(await guardDiscard())) return;
+  // Narrow window: one pane at a time. Leaving the sheet saves first, then shows the list.
+  const backToList = useLatestCallback(async () => {
+    await autosave.flush();
     setEditor(null);
-  };
+  });
+  const back = (
+    <button type="button" className="icon-btn narrow-only" onClick={backToList} aria-label="목록으로" title="목록으로">
+      <Icon name="left" />
+    </button>
+  );
 
-  useShortcut('leave', guardDiscard);
-  useShortcut('new', startNew);
-  useShortcut('save', save);
-  useShortcut('find', () => searchRef.current?.focus());
-
-  const filtered = list || [];
-  const redactWidth = (id, k) => `${40 + ((id * (k + 3) * 37) % 50)}%`;
+  const activeId = editor ? editor.id : null;
+  const chips = [{ type: 'all', label: '전체' }, { type: 'fav', label: '★ 즐겨찾기' }, ...categories.map((c) => ({ type: 'cat', value: c, label: c }))];
 
   return (
-    <div className="memo-page">
-      <PageHead word="Memo" title="메모 보관함">
-        <button type="button" className="btn btn-primary" onClick={startNew} title="Ctrl+N">
-          <Icon name="plus" /> 새 메모
-        </button>
-      </PageHead>
+    <div className={`memo-page pane-split ${editor ? 'has-open' : ''}`}>
+      <Card
+        title="메모"
+        className="memo-list-card"
+        right={null}
+        footer={
+          <button type="button" className="pill" onClick={compose} style={{ width: '100%', justifyContent: 'center' }}>
+            <Icon name="plus" size={14} /> 새 메모 <kbd>Ctrl+N</kbd>
+          </button>
+        }
+      >
+        <div className="list-tools">
+          <SearchInput value={query} onChange={setQuery} inputRef={searchRef} placeholder="제목이나 내용으로 찾기…" label="메모 찾기" />
+          <div className="chips">
+            {chips.map((c) => {
+              const on = filter.type === c.type && filter.value === c.value;
+              return (
+                <button key={`${c.type}-${c.value || ''}`} type="button" className={`chip ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={() => setFilter({ type: c.type, value: c.value })}>
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {items && items.length === 0 ? (
+          <div className="empty">
+            <p className="empty-title">{debounced || filter.type !== 'all' ? '찾는 메모가 없어요' : '첫 메모를 써 보세요'}</p>
+            <p>{debounced ? '잠긴 메모는 내용으로 찾을 수 없어요.' : 'Ctrl+N으로 바로 새 메모를 열 수 있어요.'}</p>
+          </div>
+        ) : (
+          <ul className="rows memo-rows">
+            {(items || []).map((m) => (
+              <li key={m.id} className={`row memo-row ${m.id === activeId ? 'is-active' : ''} ${m.isLocked ? 'is-locked' : ''}`}>
+                <span className="dot plain" aria-hidden="true">
+                  {m.isLocked && <Icon name="lock" size={11} />}
+                </span>
+                <button type="button" className="row-main row-button" onClick={() => open(m)}>
+                  <div className="row-title">{m.isLocked ? '잠긴 메모' : m.title}</div>
+                  <div className="row-sub">
+                    {m.category} · {fmtStamp(m.updatedAt)}
+                  </div>
+                </button>
+                <span className="row-fav" aria-label={m.isFavorite ? '즐겨찾기' : undefined}>
+                  {m.isFavorite && <Icon name="starOn" size={14} />}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
-      <div className="memo-columns">
-        <section className="memo-list-col" aria-label="메모 목록">
-          <div className="search">
-            <Icon name="search" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={queryInput}
-              onChange={(e) => setQueryInput(e.target.value)}
-              placeholder="제목이나 내용으로 찾기"
-              aria-label="메모 검색"
+      {!editor ? (
+        <Card title="빈 종이" className="memo-sheet">
+          <div className="empty sheet-empty">
+            <p className="empty-title">왼쪽에서 메모를 고르거나 새로 쓰세요</p>
+            <button type="button" className="pill" onClick={compose}>
+              <Icon name="plus" size={14} /> 새 메모
+            </button>
+          </div>
+        </Card>
+      ) : editor.closed ? (
+        <Card title="잠긴 메모" className="memo-sheet" left={back}>
+          <div className="empty sheet-locked">
+            <Icon name="lock" size={34} />
+            <p className="empty-title">비밀 메모입니다</p>
+            <p>제목과 내용은 암호화되어 있어요. 비밀번호를 넣으면 열립니다.</p>
+            <button type="button" className="pill pill-primary" onClick={openSecret} data-autofocus>
+              비밀번호로 열기
+            </button>
+          </div>
+        </Card>
+      ) : (
+        <Card
+          title={editor.isLocked ? '비밀 메모 · 열림' : editor.id ? '메모' : '새 메모'}
+          className={`memo-sheet ${editor.isLocked ? 'is-secret' : ''}`}
+          left={back}
+          right={
+            <>
+              <button type="button" className={`icon-btn ${editor.isFavorite ? 'is-on' : ''}`} onClick={toggleFavorite} aria-pressed={editor.isFavorite} title="즐겨찾기" aria-label="즐겨찾기">
+                <Icon name={editor.isFavorite ? 'starOn' : 'star'} />
+              </button>
+              {editor.isLocked ? (
+                <button type="button" className="icon-btn" onClick={relock} title="다시 잠그기" aria-label="다시 잠그기">
+                  <Icon name="lock" />
+                </button>
+              ) : (
+                <button type="button" className="icon-btn" onClick={lockMemo} title="비밀 메모로 잠그기" aria-label="비밀 메모로 잠그기">
+                  <Icon name="unlock" />
+                </button>
+              )}
+              <button type="button" className="icon-btn danger" onClick={remove} title="삭제" aria-label="삭제">
+                <Icon name="trash" />
+              </button>
+            </>
+          }
+          footer={
+            <>
+              <label className="cat-field">
+                <span className="muted">카테고리</span>
+                <input className="bare" value={editor.data.category} maxLength={30} onChange={(e) => setField('category', e.target.value)} aria-label="카테고리" />
+              </label>
+              {editor.isLocked && (
+                <button type="button" className="link-btn" onClick={removeLock}>
+                  잠금 풀기
+                </button>
+              )}
+              <span className="topbar-spacer" />
+              {autosave.status === 'error' ? (
+                <button type="button" className="link-btn danger-text" onClick={autosave.retry}>
+                  저장하지 못했어요 · 다시 시도
+                </button>
+              ) : (
+                <span className={`save-state is-${autosave.status}`} aria-live="polite">
+                  {editor.id || autosave.status !== 'saved' ? SAVE_LABEL[autosave.status] : '쓰기 시작하면 자동 저장돼요'}
+                </span>
+              )}
+            </>
+          }
+        >
+          <div className="sheet">
+            <input className="bare sheet-title" value={editor.data.title} maxLength={200} placeholder="제목" onChange={(e) => setField('title', e.target.value)} aria-label="제목" />
+            <textarea
+              ref={contentRef}
+              className="bare sheet-content"
+              value={editor.data.content}
+              placeholder="여기에 바로 적으세요. 자동으로 저장됩니다."
+              onChange={(e) => setField('content', e.target.value)}
+              aria-label="내용"
             />
           </div>
-          <div className="chip-row" role="group" aria-label="카테고리">
-            <button type="button" className={`chip ${!filters.category ? 'is-on' : ''}`} onClick={() => setFilters((f) => ({ ...f, category: '' }))}>
-              전체
-            </button>
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`chip ${filters.category === c ? 'is-on' : ''}`}
-                onClick={() => setFilters((f) => ({ ...f, category: f.category === c ? '' : c }))}
-              >
-                {c}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`chip chip-star ${filters.favoritesOnly ? 'is-on' : ''}`}
-              aria-pressed={filters.favoritesOnly}
-              onClick={() => setFilters((f) => ({ ...f, favoritesOnly: !f.favoritesOnly }))}
-            >
-              <Icon name="star" size={10} /> 즐겨찾기
-            </button>
-          </div>
-          {filters.query && <p className="list-note">잠긴 메모는 내용이 암호화되어 있어 검색되지 않습니다.</p>}
+        </Card>
+      )}
 
-          {list && filtered.length === 0 ? (
-            filters.query || filters.category || filters.favoritesOnly ? (
-              <EmptyState character="boo" title="조건에 맞는 메모가 없어요.">
-                검색어나 필터를 바꿔 보세요.
-              </EmptyState>
-            ) : (
-              <EmptyState
-                character="byte"
-                title="첫 메모를 남겨 보세요."
-                action={
-                  <button type="button" className="btn btn-primary" onClick={startNew}>
-                    첫 메모 쓰기
-                  </button>
-                }
-              />
-            )
-          ) : (
-            <ul className="memo-list">
-              {filtered.map((item) => (
-                <li key={item.id}>
-                  <div className={`memo-card ${item.isLocked ? 'is-locked' : ''} ${editor?.id === item.id ? 'is-active' : ''}`}>
-                    <button type="button" className="memo-card-main" onClick={() => openMemo(item)}>
-                      <span className="memo-card-cat">{item.category}</span>
-                      {item.isLocked ? (
-                        <>
-                          <span className="redacted" aria-hidden="true">
-                            <i style={{ width: redactWidth(item.id, 1) }} />
-                            <i style={{ width: redactWidth(item.id, 2) }} />
-                          </span>
-                          <span className="memo-card-locked">
-                            <Icon name={item.sessionOpen ? 'unlock' : 'lock'} size={12} />
-                            {item.sessionOpen ? '열려 있는 비밀 메모' : '잠긴 메모 · 비밀번호 필요'}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="memo-card-title">{item.title}</span>
-                          <span className="memo-card-preview">{item.preview || '내용 없음'}</span>
-                        </>
-                      )}
-                      <span className="memo-card-date">{fmtStamp(item.updatedAt)}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`fav-btn ${item.isFavorite ? 'is-on' : ''}`}
-                      aria-pressed={item.isFavorite}
-                      aria-label={item.isFavorite ? '즐겨찾기 해제' : '즐겨찾기'}
-                      onClick={() => toggleFavorite(item)}
-                    >
-                      <Icon name="star" size={12} />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="memo-editor-col" aria-label="메모 편집">
-          {!editor ? (
-            <div className="sheet sheet-empty">
-              <EmptyState character="floppy" title="왼쪽에서 메모를 고르거나 새로 써 보세요.">
-                Ctrl+N 으로 바로 새 메모를 시작할 수 있어요.
-              </EmptyState>
-            </div>
-          ) : (
-            <div className={`sheet ${editor.isLocked ? 'sheet-secret' : ''}`}>
-              <div className="sheet-bar">
-                <span className="sheet-badge">
-                  {editor.mode === 'new' ? (
-                    '새 메모'
-                  ) : editor.isLocked ? (
-                    <>
-                      <Icon name="unlock" size={12} /> 비밀 메모 · 열림
-                    </>
-                  ) : (
-                    '일반 메모'
-                  )}
-                </span>
-                <div className="sheet-tools">
-                  <button type="button" className="btn btn-primary btn-small" onClick={save} disabled={saving} title="Ctrl+S">
-                    {saving ? '저장 중…' : '저장'}
-                  </button>
-                  {editor.mode === 'edit' && (
-                    <>
-                      <button
-                        type="button"
-                        className={`btn btn-small ${editor.data.isFavorite ? 'is-on' : ''}`}
-                        aria-pressed={editor.data.isFavorite}
-                        onClick={() => toggleFavorite({ id: editor.id, isFavorite: editor.data.isFavorite })}
-                      >
-                        <Icon name="star" size={11} /> {editor.data.isFavorite ? '즐겨찾기됨' : '즐겨찾기'}
-                      </button>
-                      {editor.isLocked ? (
-                        <>
-                          <button type="button" className="btn btn-small" onClick={relock}>
-                            <Icon name="lock" size={11} /> 다시 잠그기
-                          </button>
-                          <button type="button" className="btn btn-small" onClick={removeLock}>
-                            잠금 해제
-                          </button>
-                        </>
-                      ) : (
-                        <button type="button" className="btn btn-small" onClick={lockExisting}>
-                          <Icon name="lock" size={11} /> 잠그기
-                        </button>
-                      )}
-                      <button type="button" className="btn btn-small btn-danger-ghost" onClick={remove}>
-                        <Icon name="trash" size={11} /> 삭제
-                      </button>
-                    </>
-                  )}
-                  <button type="button" className="btn btn-small btn-ghost" onClick={closeEditor}>
-                    닫기
-                  </button>
-                </div>
-              </div>
-
-              <input
-                ref={titleRef}
-                className="sheet-title"
-                value={editor.data.title}
-                maxLength={200}
-                placeholder="제목 (비워 두면 ‘제목 없음’)"
-                onChange={(e) => setField('title', e.target.value)}
-                aria-label="제목"
-              />
-              <div className="sheet-meta">
-                <label className="inline-field">
-                  카테고리
-                  <input
-                    list="memo-categories"
-                    value={editor.data.category}
-                    maxLength={30}
-                    placeholder="일반"
-                    onChange={(e) => setField('category', e.target.value)}
-                  />
-                </label>
-                <datalist id="memo-categories">
-                  {categories.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-                {editor.mode === 'new' ? (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={editor.lockOnSave}
-                      onChange={(e) => setEditor((x) => ({ ...x, lockOnSave: e.target.checked }))}
-                    />
-                    <span>잠금 메모로 저장</span>
-                  </label>
-                ) : (
-                  <span className="sheet-dates">
-                    만든 날 {fmtStamp(editor.createdAt)} / 고친 날 {fmtStamp(editor.updatedAt)}
-                  </span>
-                )}
-              </div>
-              <textarea
-                className="sheet-body"
-                value={editor.data.content}
-                placeholder="여기에 적어 보세요."
-                onChange={(e) => setField('content', e.target.value)}
-                aria-label="내용"
-              />
-              <div className="sheet-foot">
-                <span className={dirty ? 'is-dirty' : ''}>{dirty ? '저장하지 않은 변경이 있어요' : editor.mode === 'new' ? '아직 저장 전' : '저장됨'}</span>
-                <span>{editor.data.content.length.toLocaleString('ko-KR')}자</span>
-              </div>
-            </div>
-          )}
-        </section>
-      </div>
-
-      {modal?.type === 'password' && <PasswordModal {...modal} onClose={() => setModal(null)} />}
-      {modal?.type === 'setup' && (
+      {modal && modal.kind === 'password' && <PasswordModal {...modal} onClose={() => setModal(null)} />}
+      {modal && modal.kind === 'setup' && (
         <VaultSetupModal
           onClose={() => setModal(null)}
-          onDone={() => {
-            const then = modal.then;
+          onDone={async () => {
+            const { then } = modal;
             setModal(null);
+            await refreshVault();
             then();
           }}
         />

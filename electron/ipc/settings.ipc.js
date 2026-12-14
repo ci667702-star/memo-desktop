@@ -8,12 +8,21 @@ const backup = require('../services/backup.service');
 const { getSchemaVersion, stamp } = require('../database/migrate');
 const { LATEST_SCHEMA_VERSION } = require('../database/migrations');
 const { AppError, ErrorCodes } = require('../errors');
+const { chromeColors, TITLE_BAR_HEIGHT } = require('../window-colors');
 
 function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger }) {
   handle('settings:getAll', () => ctx.settings.getAll());
   handle('settings:set', (key, value) => {
     const all = ctx.settings.set(key, value);
-    if (key === 'autoLockMinutes') ctx.vault.setAutoLockMinutes(all.autoLockMinutes);
+    if (key === 'autoLockMinutes') ctx.appLock.setAutoLockMinutes(all.autoLockMinutes);
+    if (key === 'theme') {
+      const win = getWindow();
+      if (win && !win.isDestroyed()) {
+        const colors = chromeColors(all);
+        win.setBackgroundColor(colors.color);
+        if (process.platform !== 'darwin') win.setTitleBarOverlay({ ...colors, height: TITLE_BAR_HEIGHT });
+      }
+    }
     if (key === 'trashRetentionDays') ctx.purgeExpiredTrash();
     return all;
   });
@@ -31,7 +40,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
       title: '데이터 백업',
       defaultPath: path.join(app.getPath('documents'), `retro-desktop-backup-${stamp()}.rpdb`),
       buttonLabel: '백업 저장',
-      filters: [{ name: 'Retro Desktop 백업', extensions: ['rpdb'] }],
+      filters: [{ name: '내 메모장 백업', extensions: ['rpdb'] }],
     });
     if (result.canceled || !result.filePath) return { canceled: true };
     let target = result.filePath;
@@ -49,7 +58,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
       title: '복원할 백업 파일 선택',
       properties: ['openFile'],
       filters: [
-        { name: 'Retro Desktop 백업', extensions: ['rpdb', 'db', 'sqlite'] },
+        { name: '내 메모장 백업', extensions: ['rpdb', 'db', 'sqlite'] },
         { name: '모든 파일', extensions: ['*'] },
       ],
     });
@@ -82,7 +91,7 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
   });
 
   handle('system:info', () => ({
-    appName: 'RETRO PERSONAL DESKTOP',
+    appName: '내 메모장',
     appVersion: app.getVersion(),
     electron: process.versions.electron,
     chrome: process.versions.chrome,

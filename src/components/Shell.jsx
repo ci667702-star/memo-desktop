@@ -1,115 +1,140 @@
-import { useState } from 'react';
-import { PixelArt, Icon } from './Pixel';
+import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
-import { CHARACTERS } from '../assets/sprites';
+import { Icon } from './Icon';
 
-export const NAV = [
-  { id: 'home', word: 'Home', ko: '오늘의 화면' },
-  { id: 'memo', word: 'Memo', ko: '메모' },
-  { id: 'todo', word: 'Todo', ko: '할 일' },
-  { id: 'diary', word: 'Diary', ko: '일기장' },
-  { id: 'archive', word: 'Archive', ko: '기록 보관소' },
-  { id: 'settings', word: 'Settings', ko: '설정' },
+const NAV = [
+  { id: 'home', label: '홈', key: '1' },
+  { id: 'memo', label: '메모', key: '2' },
+  { id: 'todo', label: '할 일', key: '3' },
+  { id: 'diary', label: '일기', key: '4' },
+];
+const EXTRA = [
+  { id: 'trash', label: '휴지통', icon: 'trash' },
+  { id: 'settings', label: '설정', icon: 'settings' },
 ];
 
-export function TitleBar({ page }) {
-  const item = NAV.find((n) => n.id === page);
+/** In a narrow window the page pills fold into one button that opens this list. */
+function NavMenu({ page, onNavigate }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [open]);
+  const current = [...NAV, ...EXTRA].find((n) => n.id === page);
+  const go = (id) => {
+    setOpen(false);
+    onNavigate(id);
+  };
   return (
-    <div className="titlebar">
-      <span className="titlebar-logo" aria-hidden="true">
-        <PixelArt grid={CHARACTERS[4].grid} size={18} />
-      </span>
-      <span className="titlebar-name">Retro Personal Desktop</span>
-      <span className="titlebar-path" aria-hidden="true">
-        A:\HIDEOUT\{item ? item.word.toUpperCase() : ''}
-        <span className="cursor">_</span>
-      </span>
+    <div className="nav-menu" ref={ref}>
+      <button type="button" className="pill" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon name="menu" size={14} /> {current ? current.label : '메뉴'}
+      </button>
+      {open && (
+        <ul className="popover nav-pop" role="menu" aria-label="메뉴">
+          {[...NAV, ...EXTRA].map((n) => (
+            <li key={n.id} role="none">
+              <button type="button" role="menuitem" className={`nav-item ${page === n.id ? 'is-on' : ''}`} onClick={() => go(n.id)}>
+                <span>{n.label}</span>
+                {n.key && <kbd>Ctrl+{n.key}</kbd>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-export function Sidebar({ page, onNavigate, vault, onLockAll, nickname }) {
-  const [poke, setPoke] = useState(0);
-  const mascot = CHARACTERS[0];
-  const openCount = vault?.unlockedMemoIds?.length || 0;
-
+/**
+ * Top bar and drag area. Wide: page pills, trash, settings, lock. Narrower: trash/settings/lock
+ * lose their labels. Narrowest: the page pills fold into a menu button.
+ */
+export function TopBar({ page, onNavigate, onLock }) {
   return (
-    <nav className="sidebar" aria-label="메뉴">
-      <ul className="ladder">
-        {NAV.map((n, i) => (
-          <li key={n.id}>
-            <button
-              type="button"
-              className={`ladder-item ${page === n.id ? 'is-active' : ''}`}
-              aria-current={page === n.id ? 'page' : undefined}
-              onClick={() => onNavigate(n.id)}
-              title={`${n.ko} (Ctrl+${i + 1})`}
-            >
-              <span className="ladder-word">{n.word}</span>
-              <span className="ladder-ko">{n.ko}</span>
-            </button>
-          </li>
+    <header className="topbar">
+      <span className="dots" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="brand">내 메모장</span>
+      <nav className="pill-group nav-full" aria-label="메뉴">
+        {NAV.map((n) => (
+          <button
+            key={n.id}
+            type="button"
+            className={`pill ${page === n.id ? 'is-on' : ''}`}
+            aria-current={page === n.id ? 'page' : undefined}
+            title={`Ctrl+${n.key}`}
+            onClick={() => onNavigate(n.id)}
+          >
+            {n.label}
+          </button>
         ))}
-      </ul>
-
-      <div className="sidebar-foot">
+      </nav>
+      <NavMenu page={page} onNavigate={onNavigate} />
+      <span className="topbar-spacer" />
+      {EXTRA.map((n) => (
         <button
+          key={n.id}
           type="button"
-          className={`sky-window ${poke ? 'is-poked' : ''}`}
-          onClick={() => setPoke((p) => p + 1)}
-          onAnimationEnd={() => setPoke(0)}
-          aria-label={`${mascot.name}: ${mascot.line}`}
+          className={`pill nav-full ${page === n.id ? 'is-on' : ''}`}
+          aria-label={n.label}
+          aria-current={page === n.id ? 'page' : undefined}
+          title={n.label}
+          onClick={() => onNavigate(n.id)}
         >
-          <span className="sky" aria-hidden="true" />
-          <PixelArt grid={mascot.grid} size={64} className="sky-mascot" />
+          <Icon name={n.icon} size={14} /> <span className="pill-label">{n.label}</span>
         </button>
-        <p className="sidebar-owner">{nickname ? `${nickname}의 아지트` : '나만의 비밀 아지트'}</p>
-        <div className={`vault-line ${openCount ? 'is-open' : ''}`}>
-          <Icon name={openCount ? 'unlock' : 'lock'} size={12} />
-          {openCount ? (
-            <>
-              <span>비밀 메모 {openCount}개 열림</span>
-              <button type="button" className="vault-lock-btn" onClick={onLockAll} title="Ctrl+L">
-                모두 잠그기
-              </button>
-            </>
-          ) : (
-            <span>비밀 메모 잠김</span>
-          )}
-        </div>
-      </div>
-    </nav>
+      ))}
+      <button type="button" className="pill pill-primary" onClick={onLock} aria-label="잠금" title="창 전체를 잠급니다 (Ctrl+L)">
+        <Icon name="lock" size={14} /> <span className="pill-label">잠금</span> <kbd>Ctrl+L</kbd>
+      </button>
+    </header>
   );
 }
 
-const SHORTCUTS = [
-  ['Ctrl + 1 ~ 6', '메뉴 이동 (홈 · 메모 · 할 일 · 일기 · 보관소 · 설정)'],
-  ['Ctrl + N', '지금 화면에서 새로 만들기'],
-  ['Ctrl + S', '편집 중인 내용 저장'],
-  ['Ctrl + F', '검색창으로 이동'],
-  ['Ctrl + L', '열린 비밀 메모 모두 잠그기'],
-  ['Esc', '창 닫기 / 편집 취소'],
+export const SHORTCUTS = [
+  ['Ctrl + L', '창 전체 잠그기'],
+  ['Ctrl + 1 ~ 4', '홈 · 메모 · 할 일 · 일기'],
+  ['Ctrl + N', '새 메모 · 할 일 · 일기'],
+  ['Ctrl + F', '찾기'],
+  ['Ctrl + S', '지금 바로 저장'],
   ['F1', '단축키 보기'],
 ];
 
 export function ShortcutList() {
   return (
-    <dl className="shortcut-list">
-      {SHORTCUTS.map(([k, d]) => (
-        <div key={k}>
-          <dt>
-            <kbd>{k}</kbd>
-          </dt>
-          <dd>{d}</dd>
-        </div>
+    <ul className="rows shortcut-list">
+      {SHORTCUTS.map(([k, label]) => (
+        <li key={k} className="row" style={{ gridTemplateColumns: '130px 1fr' }}>
+          <kbd className="chip">{k}</kbd>
+          <span>{label}</span>
+        </li>
       ))}
-    </dl>
+    </ul>
   );
 }
 
 export function HelpModal({ onClose }) {
   return (
-    <Modal title="키보드 단축키" onClose={onClose} size="sm">
+    <Modal title="단축키" onClose={onClose}>
       <ShortcutList />
     </Modal>
   );

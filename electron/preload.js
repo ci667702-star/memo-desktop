@@ -8,6 +8,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const CHANNELS = {
   memo: ['list', 'recent', 'categories', 'get', 'create', 'update', 'setFavorite', 'lock', 'removeLock', 'unlock', 'relock', 'remove'],
   vault: ['status', 'setup', 'changePassword', 'lockAll'],
+  app: ['status', 'lock', 'unlock', 'touch'],
   todo: ['list', 'get', 'create', 'update', 'toggle', 'remove', 'stats', 'calendar', 'categories'],
   diary: ['list', 'recent', 'get', 'create', 'update', 'remove', 'calendar', 'tags', 'export'],
   archive: ['list', 'months'],
@@ -17,7 +18,7 @@ const CHANNELS = {
   system: ['info', 'openDataFolder', 'showItemInFolder'],
 };
 
-const EVENTS = new Set(['vault:locked']);
+const EVENTS = new Set(['app:locked']);
 
 const api = {};
 for (const [ns, methods] of Object.entries(CHANNELS)) {

@@ -19,14 +19,16 @@ test('settings return defaults, persist valid values and reject unknown ones', (
   const db = openDatabase(path.join(makeTempDir(), 's.db'));
   const settings = createSettings(db);
   assert.deepEqual(settings.getAll(), {
-    theme: 'electric',
-    accent: 'blue',
+    theme: 'light',
+    accent: 'peach',
     fontSize: 'm',
     autoLockMinutes: 5,
     trashRetentionDays: 30,
     nickname: '',
   });
-  assert.equal(settings.set('theme', 'night').theme, 'night');
+  assert.equal(settings.set('theme', 'dark').theme, 'dark');
+  assert.equal(settings.set('accent', 'mint').accent, 'mint');
+  assert.throws(() => settings.set('accent', 'blue'), (e) => e.code === 'VALIDATION');
   assert.equal(settings.set('autoLockMinutes', 10).autoLockMinutes, 10);
   assert.throws(() => settings.set('theme', 'purple'), (e) => e.code === 'VALIDATION');
   assert.throws(() => settings.set('isAdmin', true), (e) => e.code === 'VALIDATION');
@@ -34,7 +36,21 @@ test('settings return defaults, persist valid values and reject unknown ones', (
   settings.setInternal('windowBounds', { width: 1300, height: 900 });
   assert.deepEqual(settings.getInternal('windowBounds'), { width: 1300, height: 900 });
   assert.equal(settings.getAll().windowBounds, undefined);
-  assert.equal(createSettings(db).getAll().theme, 'night');
+  assert.equal(createSettings(db).getAll().theme, 'dark');
+});
+
+test('values saved by the retro version are read as the new theme and desk colour', () => {
+  const db = openDatabase(path.join(makeTempDir(), 's.db'));
+  const put = db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, '2026-01-01T00:00:00.000Z')");
+  const settings = createSettings(db);
+  for (const [stored, expected] of [['electric', 'light'], ['xerox', 'light'], ['night', 'dark']]) {
+    put.run('theme', JSON.stringify(stored));
+    assert.equal(settings.getAll().theme, expected, stored);
+  }
+  for (const old of ['blue', 'red', 'green', 'mono']) {
+    put.run('accent', JSON.stringify(old));
+    assert.equal(settings.getAll().accent, 'peach', old);
+  }
 });
 
 function makeApp(dir) {

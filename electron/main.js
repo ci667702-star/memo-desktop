@@ -12,6 +12,8 @@ const { registerMemoIpc } = require('./ipc/memo.ipc');
 const { registerTodoIpc } = require('./ipc/todo.ipc');
 const { registerDiaryIpc } = require('./ipc/diary.ipc');
 const { registerSettingsIpc } = require('./ipc/settings.ipc');
+const { registerAppIpc, ALLOWED_WHILE_LOCKED } = require('./ipc/app.ipc');
+const { chromeColors, MIN_SIZE, TITLE_BAR_HEIGHT } = require('./window-colors');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || null;
 const IS_DEV = !app.isPackaged && Boolean(DEV_URL);
@@ -51,7 +53,7 @@ if (!app.requestSingleInstanceLock()) {
 function fatal(err) {
   logger.error('fatal startup error', err);
   dialog.showErrorBox(
-    'RETRO PERSONAL DESKTOP',
+    '내 메모장',
     `앱을 시작하지 못했습니다.\n\n${err && err.code ? err.message : '데이터 파일을 열 수 없습니다.'}\n\n로그: ${logger.file}`
   );
   app.exit(1);
@@ -77,7 +79,7 @@ function start() {
   ctx = createContext({
     dbPath: paths.dbPath,
     backupDir: paths.backupDir,
-    onAutoLock: () => mainWindow && mainWindow.webContents.send('vault:locked', { reason: 'idle' }),
+    onAppLocked: (reason) => mainWindow && mainWindow.webContents.send('app:locked', { reason }),
   });
 
   const purge = () => {
@@ -91,30 +93,38 @@ function start() {
   purge();
   trashTimer = setInterval(purge, 6 * 60 * 60 * 1000);
 
-  const handle = createHandle({ logger, isTrustedSender });
+  const handle = createHandle({
+    logger,
+    isTrustedSender,
+    isLocked: () => Boolean(ctx && ctx.appLock && ctx.appLock.isLocked()),
+    allowWhileLocked: ALLOWED_WHILE_LOCKED,
+  });
   const deps = { ctx, paths, logger, revealable, getWindow: () => mainWindow };
   registerMemoIpc(handle, deps);
   registerTodoIpc(handle, deps);
   registerDiaryIpc(handle, deps);
   registerSettingsIpc(handle, deps);
+  registerAppIpc(handle, deps);
+  ctx.appLock.touch();
 
   createWindow();
 }
 
 function createWindow() {
   const saved = ctx.settings.getInternal('windowBounds');
-  const bounds = saved && saved.width >= 1024 && saved.height >= 680 ? saved : { width: 1280, height: 820 };
+  const bounds = saved && saved.width >= MIN_SIZE.width && saved.height >= MIN_SIZE.height ? saved : { width: 1040, height: 720 };
+  const colors = chromeColors(ctx.settings.getAll());
 
   mainWindow = new BrowserWindow({
     ...bounds,
-    minWidth: 1024,
-    minHeight: 680,
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     show: false,
-    title: 'Retro Personal Desktop',
+    title: '내 메모장',
     icon: ICON,
-    backgroundColor: '#1111FF',
+    backgroundColor: colors.color,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#111111', symbolColor: '#FFFFFF', height: 34 },
+    titleBarOverlay: { ...colors, height: TITLE_BAR_HEIGHT },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -142,19 +152,19 @@ function createWindow() {
   wc.on('will-prevent-unload', (event) => {
     const choice = dialog.showMessageBoxSync(mainWindow, {
       type: 'warning',
-      title: 'RETRO PERSONAL DESKTOP',
-      message: '저장하지 않은 내용이 있습니다.',
-      detail: '지금 닫으면 저장하지 않은 변경 내용이 사라집니다.',
-      buttons: ['저장하지 않고 닫기', '취소'],
+      title: '내 메모장',
+      message: '아직 저장되지 않은 내용이 있습니다.',
+      detail: '취소를 누르면 창이 그대로 남고, 메모와 일기는 곧 자동으로 저장됩니다. 그냥 닫으면 저장되지 않은 내용은 사라집니다.',
+      buttons: ['그냥 닫기', '취소'],
       defaultId: 1,
       cancelId: 1,
       noLink: true,
     });
     if (choice === 0) event.preventDefault(); // proceed with closing
   });
-  // Typing counts as activity, so the idle auto-lock never closes a secret memo mid-sentence.
+  // Typing counts as activity, so the idle auto-lock never locks the window mid-sentence.
   wc.on('before-input-event', (_e, input) => {
-    if (input.type === 'keyDown' && ctx && ctx.vault) ctx.vault.keepAlive();
+    if (input.type === 'keyDown' && ctx && ctx.appLock) ctx.appLock.touch();
   });
   if (IS_DEV) {
     wc.on('before-input-event', (_e, input) => {

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Modal } from './Modal';
-import { Icon } from './Pixel';
+import { Icon } from './Icon';
 
 const FeedbackContext = createContext(null);
 
@@ -24,7 +24,14 @@ export function FeedbackProvider({ children }) {
     [dismiss]
   );
 
-  const notifyError = useCallback((err) => notify({ type: 'error', message: err?.message || String(err) }), [notify]);
+  const notifyError = useCallback(
+    (err) => {
+      // A request cut off by the window lock is expected; the lock screen already says why.
+      if (err && err.code === 'APP_LOCKED') return undefined;
+      return notify({ type: 'error', message: err?.message || String(err) });
+    },
+    [notify]
+  );
 
   const confirm = useCallback(
     (opts) =>
@@ -43,7 +50,16 @@ export function FeedbackProvider({ children }) {
     []
   );
 
-  const value = useMemo(() => ({ notify, notifyError, confirm }), [notify, notifyError, confirm]);
+  // Called when the window locks: nothing from the unlocked session stays on screen.
+  const reset = useCallback(() => {
+    setToasts([]);
+    setDialog((d) => {
+      if (d) setTimeout(() => d.resolve(false), 0);
+      return null;
+    });
+  }, []);
+
+  const value = useMemo(() => ({ notify, notifyError, confirm, reset }), [notify, notifyError, confirm, reset]);
 
   return (
     <FeedbackContext.Provider value={value}>
@@ -51,14 +67,11 @@ export function FeedbackProvider({ children }) {
       <div className="toast-stack" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`toast toast-${t.type}`}>
-            <span className="toast-mark" aria-hidden="true">
-              <Icon name={t.type === 'error' ? 'close' : 'check'} size={12} />
-            </span>
             <span className="toast-msg">{t.message}</span>
             {t.action && (
               <button
                 type="button"
-                className="toast-action"
+                className="pill pill-sm"
                 onClick={() => {
                   t.action.onClick();
                   dismiss(t.id);
@@ -67,8 +80,8 @@ export function FeedbackProvider({ children }) {
                 {t.action.label}
               </button>
             )}
-            <button type="button" className="toast-x" onClick={() => dismiss(t.id)} aria-label="알림 닫기">
-              <Icon name="close" size={10} />
+            <button type="button" className="icon-btn" onClick={() => dismiss(t.id)} aria-label="알림 닫기">
+              <Icon name="close" size={16} />
             </button>
           </div>
         ))}
@@ -80,12 +93,12 @@ export function FeedbackProvider({ children }) {
           onClose={() => dialog.resolve(false)}
           footer={
             <>
-              <button type="button" className="btn" onClick={() => dialog.resolve(false)}>
+              <button type="button" className="pill" onClick={() => dialog.resolve(false)}>
                 {dialog.cancelLabel}
               </button>
               <button
                 type="button"
-                className={`btn ${dialog.danger ? 'btn-danger' : 'btn-primary'}`}
+                className={`pill ${dialog.danger ? 'pill-danger' : 'pill-primary'}`}
                 onClick={() => dialog.resolve(true)}
                 data-autofocus
               >
