@@ -13,7 +13,7 @@ const { registerTodoIpc } = require('./ipc/todo.ipc');
 const { registerDiaryIpc } = require('./ipc/diary.ipc');
 const { registerSettingsIpc } = require('./ipc/settings.ipc');
 const { registerAppIpc, ALLOWED_WHILE_LOCKED } = require('./ipc/app.ipc');
-const { chromeColors, MIN_SIZE, TITLE_BAR_HEIGHT } = require('./window-colors');
+const { chromeColors, MIN_SIZE, TITLE_BAR_HEIGHT, ZOOM } = require('./window-colors');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || null;
 const IS_DEV = !app.isPackaged && Boolean(DEV_URL);
@@ -132,6 +132,7 @@ function createWindow() {
       sandbox: true,
       spellcheck: false,
       devTools: IS_DEV,
+      zoomFactor: ZOOM,
     },
   });
   if (saved && saved.maximized) mainWindow.maximize();

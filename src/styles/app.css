@@ -63,12 +63,14 @@ button { cursor: pointer; }
 /* ── App frame ────────────────────────────────────────── */
 .app { height: 100%; display: flex; flex-direction: column; }
 .topbar {
-  height: var(--topbar);
+  /* Follows the native caption strip exactly when the window reports it (zoom-aware). */
+  height: env(titlebar-area-height, var(--topbar));
   flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 146px 0 14px; /* right side is the Windows caption buttons */
+  /* Leave room for the Windows caption buttons on the right, whatever the zoom. */
+  padding: 0 calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 220px)) + 8px) 0 14px;
   border-bottom: var(--bw) solid var(--edge);
   -webkit-app-region: drag;
 }

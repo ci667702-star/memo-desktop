@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from 'react';
 
-export const PAGES = ['home', 'memo', 'todo', 'diary', 'trash', 'settings'];
+export const PAGES = ['memo', 'todo', 'diary', 'trash', 'settings'];
 
 export const AppContext = createContext(null);
 

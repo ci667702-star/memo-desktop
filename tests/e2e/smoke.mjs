@@ -70,7 +70,7 @@ async function stubOpen(filePath) {
   }, filePath);
 }
 
-const NAV = { home: '홈', memo: '메모', todo: '할 일', diary: '일기', trash: '휴지통', settings: '설정' };
+const NAV = { memo: '메모', todo: '할 일', diary: '일기', trash: '휴지통', settings: '설정' };
 const go = async (page) => {
   await win.locator('.topbar').getByRole('button', { name: NAV[page], exact: true }).click();
   await win.locator('.topbar .pill.is-on', { hasText: NAV[page] }).first().waitFor();
@@ -108,25 +108,25 @@ function ymd(offsetDays) {
 try {
   await launch();
 
-  await step('HOME shows only two cards: today and recent memos', async () => {
-    await win.locator('.home').waitFor();
+  await step('Opens on memos (no home page), drawn at 65% size; Ctrl+1-3 switch pages', async () => {
+    await win.locator('.memo-page').waitFor();
     const bg = await win.evaluate(() => getComputedStyle(document.body).backgroundColor);
     assert(bg === 'rgb(250, 243, 230)', `window background is not the card colour: ${bg}`);
-    const titles = await win.locator('.home .card-title').allInnerTexts();
-    assert(titles.length === 2 && titles[0].includes('오늘 할 일') && titles[1].includes('최근 메모'), `home cards: ${titles}`);
-    await win.getByLabel('오늘 할 일 추가').fill('치과 예약 전화');
-    await win.getByLabel('오늘 할 일 추가').press('Enter');
-    await win.locator('.home .row', { hasText: '치과 예약 전화' }).waitFor();
-    const todos = await call('todo', 'list', { status: 'all' });
-    assert(todos.length === 1 && todos[0].dueDate === ymd(0), 'home add did not create a todo due today');
-    await win.getByRole('button', { name: '치과 예약 전화 완료' }).click();
-    await win.locator('.home .row.is-done', { hasText: '치과 예약 전화' }).waitFor();
-    await shot('01-home');
+    const zoom = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getZoomFactor());
+    assert(Math.abs(zoom - 0.65) < 0.001, `page zoom is ${zoom}, not 0.65`);
+    const pills = await win.locator('.topbar .nav-full').allInnerTexts();
+    assert(!pills.some((t) => t.trim() === '홈'), `home button still in the top bar: ${pills}`);
+    await win.keyboard.press('Control+2');
+    await win.locator('.todo-card').waitFor();
+    await win.keyboard.press('Control+3');
+    await win.locator('.diary-page').waitFor();
+    await win.keyboard.press('Control+1');
+    await win.locator('.memo-page').waitFor();
+    await shot('01-start');
   });
 
   await step('MEMO saves by itself while typing, kept across pages', async () => {
-    await win.getByRole('button', { name: '새 메모' }).click();
-    await win.locator('.memo-page').waitFor();
+    await win.keyboard.press('Control+N');
     await win.getByLabel('제목').fill('장보기 목록');
     await win.getByLabel('내용').fill('우유, 달걀, 식빵');
     await saved();
@@ -221,6 +221,11 @@ try {
     }
     await win.getByRole('button', { name: '분기 보고서 초안 완료' }).click();
     await win.locator('.todo-row.is-done', { hasText: '분기 보고서 초안' }).waitFor();
+    // Finished items move below a "완료" heading; the footer bar shows the share done.
+    await win.locator('.todo-section', { hasText: '완료' }).waitFor();
+    const order = await win.locator('.todo-row .row-title').allInnerTexts();
+    assert(order[order.length - 1] === '분기 보고서 초안', `finished item not listed last: ${order}`);
+    assert((await win.getByRole('progressbar').getAttribute('aria-valuenow')) === '50', 'progress bar is not at 50%');
 
     await win.getByRole('button', { name: '화분에 물 주기 고치기' }).click();
     const form = win.locator('.row-edit');
@@ -312,9 +317,9 @@ try {
 
   await step('Tiny window: menu button, one pane at a time, back button saves', async () => {
     const min = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize());
-    assert(min[0] <= 360 && min[1] <= 420, `minimum window size too large: ${min}`);
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(360, 440));
-    await win.waitForFunction(() => innerWidth <= 360);
+    assert(min[0] <= 300 && min[1] <= 340, `minimum window size too large: ${min}`);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(300, 340));
+    await win.waitForFunction(() => innerWidth <= 700);
     await win.locator('.nav-menu > button').click();
     await win.getByRole('menuitem', { name: '메모' }).click();
     await win.locator('.memo-list-card').waitFor();
