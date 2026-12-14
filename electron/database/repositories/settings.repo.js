@@ -8,6 +8,7 @@ const DEFAULTS = Object.freeze({
   autoLockMinutes: 5,
   trashRetentionDays: 30,
   nickname: '',
+  lockOnLeave: true,
 });
 
 // Values written by the retro version (1.0.0), read as their closest new value.
@@ -23,6 +24,7 @@ const RULES = {
   autoLockMinutes: (x) => v.oneOf(Number(x), [0, 1, 5, 10, 30], { label: '자동 잠금 시간' }),
   trashRetentionDays: (x) => v.oneOf(Number(x), [7, 30, 90], { label: '휴지통 보관 기간' }),
   nickname: (x) => v.text(x, { label: '닉네임', max: 20 }),
+  lockOnLeave: (x) => v.oneOf(x, [true, false], { label: '다른 창으로 갈 때 잠금' }),
 };
 
 // Keys the main process keeps for itself; the renderer can neither read nor write them.

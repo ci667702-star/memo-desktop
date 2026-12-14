@@ -18,7 +18,7 @@ const CHANNELS = {
   system: ['info', 'openDataFolder', 'showItemInFolder'],
 };
 
-const EVENTS = new Set(['app:locked']);
+const EVENTS = new Set(['app:locked', 'app:lock-request']);
 
 const api = {};
 for (const [ns, methods] of Object.entries(CHANNELS)) {

@@ -3,10 +3,9 @@ import { Modal } from './Modal';
 import { Icon } from './Icon';
 
 const NAV = [
-  { id: 'home', label: '홈', key: '1' },
-  { id: 'memo', label: '메모', key: '2' },
-  { id: 'todo', label: '할 일', key: '3' },
-  { id: 'diary', label: '일기', key: '4' },
+  { id: 'memo', label: '메모', key: '1' },
+  { id: 'todo', label: '할 일', key: '2' },
+  { id: 'diary', label: '일기', key: '3' },
 ];
 const EXTRA = [
   { id: 'trash', label: '휴지통', icon: 'trash' },
@@ -112,7 +111,7 @@ export function TopBar({ page, onNavigate, onLock }) {
 
 export const SHORTCUTS = [
   ['Ctrl + L', '창 전체 잠그기'],
-  ['Ctrl + 1 ~ 4', '홈 · 메모 · 할 일 · 일기'],
+  ['Ctrl + 1 ~ 3', '메모 · 할 일 · 일기'],
   ['Ctrl + N', '새 메모 · 할 일 · 일기'],
   ['Ctrl + F', '찾기'],
   ['Ctrl + S', '지금 바로 저장'],

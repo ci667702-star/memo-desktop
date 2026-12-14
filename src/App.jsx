@@ -7,14 +7,13 @@ import { VaultSetupModal } from './components/PasswordModals';
 import { isModalOpen } from './components/Modal';
 import { flushAllAutosaves } from './hooks/useAutosave';
 import { api, hasBridge, onBridgeEvent } from './services/api';
-import Home from './pages/Home';
 import Memo from './pages/Memo';
 import Todo from './pages/Todo';
 import Diary from './pages/Diary';
 import Trash from './pages/Trash';
 import Settings from './pages/Settings';
 
-const COMPONENTS = { home: Home, memo: Memo, todo: Todo, diary: Diary, trash: Trash, settings: Settings };
+const COMPONENTS = { memo: Memo, todo: Todo, diary: Diary, trash: Trash, settings: Settings };
 const TOUCH_EVERY_MS = 30000;
 
 function applySettings(s) {
@@ -25,7 +24,7 @@ function applySettings(s) {
 
 export default function App() {
   const { notify, notifyError, reset } = useFeedback();
-  const [page, setPage] = useState('home');
+  const [page, setPage] = useState('memo');
   const [params, setParams] = useState({});
   const [settings, setSettings] = useState(null);
   const [vault, setVault] = useState(null);
@@ -80,9 +79,13 @@ export default function App() {
       showLocked();
     } catch (err) {
       if (err.code === 'VAULT_NOT_SET') setSetupForLock(true);
+      else if (err.code === 'APP_LOCKED') showLocked(); // the main process got there first
       else notifyError(err);
     }
   }, [showLocked, notifyError]);
+
+  // The window was left (another window clicked, minimized, screen locked): save, then lock.
+  useEffect(() => onBridgeEvent('app:lock-request', () => lockNow()), [lockNow]);
 
   const onUnlocked = useCallback(() => {
     setLocked(false);
@@ -135,7 +138,7 @@ export default function App() {
       if (key === 'l') {
         e.preventDefault();
         lockNow();
-      } else if (/^[1-4]$/.test(key)) {
+      } else if (/^[1-3]$/.test(key)) {
         e.preventDefault();
         if (!isModalOpen()) navigate(PAGES[Number(key) - 1]);
       } else if (['n', 's', 'f'].includes(key)) {

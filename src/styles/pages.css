@@ -4,25 +4,19 @@
 .row-button { border: none; background: none; padding: 0; text-align: left; width: 100%; color: inherit; cursor: pointer; }
 .row-time { color: var(--muted); font-size: 0.85em; white-space: nowrap; }
 .page-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; padding: 7px 14px; border-bottom: 2px dotted var(--edge); }
-.tool-search { width: 200px; }
 .select-sm { width: auto; min-height: 28px; padding-top: 4px; padding-bottom: 4px; }
 /* Every page fills the window; cards become flat panes. */
 .stage .card { border: none; border-radius: 0; box-shadow: none; }
 /* Same head height in every pane, so side-by-side panes share one straight rule. */
 .stage .card-head { height: 50px; padding-top: 0; padding-bottom: 0; }
 .stage .card-foot { min-height: 46px; padding-top: 0; padding-bottom: 0; }
-.list-page, .diary-page { display: flex; flex-direction: column; }
-.list-page > .card { flex: 1; }
 .single-page { display: flex; }
 .single-page > .card { flex: 1; }
+.diary-page { display: flex; flex-direction: column; }
 .pane-split > .card + .card { border-left: var(--bw) solid var(--edge); }
 .save-state { color: var(--muted); font-size: 0.88em; white-space: nowrap; }
 .save-state.is-saved::before { content: '✓ '; }
 
-/* ── Home: two cards fill the window ─────────────────── */
-.home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.home-card .card-head { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr); }
-.home-card .card-title { text-align: left; }
 
 /* ── Memo ────────────────────────────────────────────── */
 .memo-page { display: grid; grid-template-columns: minmax(230px, 320px) minmax(0, 1fr); }
@@ -39,10 +33,50 @@
 .cat-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .cat-field .bare { width: 120px; font-weight: 600; }
 
-/* ── Todo ────────────────────────────────────────────── */
-.todo-card .card-head { grid-template-columns: auto auto minmax(0, 1fr); }
+/* ── Todo: one centered column, like the reference card ─ */
+.todo-card .card-body { display: flex; justify-content: center; }
+.todo-wrap { width: min(720px, 100%); padding: 18px 20px 24px; display: grid; gap: 14px; align-content: start; }
+.todo-search { width: min(220px, 100%); }
+.todo-add {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; min-height: 48px;
+  background: var(--field); border: var(--bw) solid var(--edge); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm); font-size: 1.08em;
+}
+.todo-add:focus-within { box-shadow: 4px 4px 0 var(--shadow-color); }
+.todo-add .icon { flex: none; color: var(--muted); }
+.todo-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--field); border: 2px solid var(--edge); border-radius: 999px; }
+.seg button { border: none; background: none; border-radius: 999px; padding: 2px 12px; font-weight: 600; font-size: 0.9em; color: var(--muted); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-checked='true'] { background: var(--ink); color: var(--card); }
+.todo-list { list-style: none; margin: 0; padding: 0; }
+.todo-row { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; padding: 10px 4px; border-radius: 0; }
+.todo-row:hover { background: var(--hover); }
 .todo-row .row-main { cursor: default; }
-.row-edit { align-items: start; }
+.todo-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.todo-line .row-title { min-width: 0; }
+.todo-tag { flex: none; font-size: 0.78em; font-weight: 600; padding: 0 7px; border: 1.5px solid var(--edge); border-radius: 999px; color: var(--ink); background: var(--card); }
+.todo-check { width: 20px; height: 20px; }
+.todo-check .icon { opacity: 0; transition: opacity 0.12s; }
+.todo-check:hover .icon { opacity: 0.45; }
+.todo-row.is-done .todo-check .icon { opacity: 1; }
+.todo-row.is-done .todo-tag { opacity: 0.5; }
+.todo-due { font-size: 0.85em; color: var(--muted); white-space: nowrap; }
+.todo-due.is-today { color: var(--ink); font-weight: 700; }
+.todo-due.is-late { color: var(--danger); font-weight: 700; }
+.todo-row .row-tools .icon-btn { color: var(--muted); }
+.todo-row:hover .row-tools .icon-btn { color: var(--ink); }
+.todo-row .row-tools .icon-btn.danger:hover { color: var(--danger); }
+.todo-section { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 700; font-size: 0.88em; color: var(--muted); }
+.todo-section b { font-weight: 700; padding: 0 7px; border-radius: 999px; background: var(--field); color: var(--ink); }
+.todo-section::after { content: ''; flex: 1; border-top: 2px dotted var(--edge); opacity: 0.5; }
+.todo-empty { padding: 36px 12px; }
+.todo-foot { display: flex; align-items: center; gap: 12px; width: min(680px, 100%); margin: 0 auto; }
+.progress { flex: 1; max-width: 240px; height: 10px; border: 2px solid var(--edge); border-radius: 999px; overflow: hidden; background: var(--card); }
+.progress i { display: block; height: 100%; background: var(--green); border-right: 2px solid var(--edge); transition: width 0.25s; }
+.progress i[style*='width: 0%'] { border-right: none; }
+.row-edit { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 12px 4px; }
 .row-edit > .dot { margin-top: 9px; }
 .edit-form { display: grid; gap: 8px; }
 .edit-grid { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 8px; }
@@ -96,22 +130,15 @@
 .trash-row .row-title .icon { vertical-align: -2px; }
 
 /* ── Narrow windows ──────────────────────────────────── */
-@media (max-width: 1000px) {
-  .tool-search { width: 160px; }
-}
-/* One pane at a time: the list, or the open memo/diary with a back button. Home stacks. */
+/* One pane at a time: the list, or the open memo/diary with a back button. */
 @media (max-width: 700px) {
   .memo-page, .diary-cols { grid-template-columns: minmax(0, 1fr); }
   .pane-split > .card + .card { border-left: none; }
   .memo-page.has-open > .memo-list-card, .diary-cols.has-open > .diary-list-card { display: none; }
   .memo-page:not(.has-open) > .memo-sheet, .diary-cols:not(.has-open) > .diary-sheet { display: none; }
-  .home { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .home > .card + .card { border-top: var(--bw) solid var(--edge); }
-  .home-card .card-head { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.6fr); }
   .diary-side:not(.is-open) { display: none; }
 }
 @media (max-width: 560px) {
-  .tool-search { width: auto; flex: 1 1 140px; order: 10; }
   .page-tools .select-sm { order: 9; }
   .page-tools .topbar-spacer { display: none; }
   .set-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
