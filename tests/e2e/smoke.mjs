@@ -107,6 +107,10 @@ function ymd(offsetDays) {
 
 try {
   await launch();
+  // On by default. Off while testing, so clicking elsewhere on this computer cannot lock the
+  // window halfway through a step; the leave-lock step turns it back on and fakes the events.
+  assert((await call('settings', 'getAll')).lockOnLeave === true, 'lock-on-leave is not on by default');
+  await call('settings', 'set', 'lockOnLeave', false);
 
   await step('Opens on memos (no home page), drawn at 65% size; Ctrl+1-3 switch pages', async () => {
     await win.locator('.memo-page').waitFor();
@@ -334,6 +338,45 @@ try {
     await shot('10-tiny-memo');
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1040, 720));
     await win.waitForFunction(() => innerWidth >= 1000);
+  });
+
+  await step('Leaving the window locks it at once and keeps text typed just before; file dialogs do not lock', async () => {
+    const mainWin = (event) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].emit(e), event);
+    await go('settings');
+    await win.getByRole('radio', { name: '바로 잠그기' }).click();
+    await win.getByRole('radio', { name: '바로 잠그기', checked: true }).waitFor();
+    assert((await call('settings', 'getAll')).lockOnLeave === true, 'setting not saved');
+
+    await go('memo');
+    await win.locator('.memo-row', { hasText: '장보기 목록' }).locator('.row-button').click();
+    await win.getByLabel('내용').fill('창을 떠나기 직전에 쓴 글');
+    await mainWin('blur'); // another window was clicked, well inside the autosave delay
+    await win.locator('.lock-screen').waitFor({ timeout: 4000 });
+    await unlockWindow(PW);
+    assert((await call('memo', 'list', { query: '떠나기 직전' })).length === 1, 'text typed just before leaving was lost');
+
+    await mainWin('minimize');
+    await win.locator('.lock-screen').waitFor({ timeout: 4000 });
+    await unlockWindow(PW);
+
+    // A save dialog takes focus from the window; that must not lock it.
+    await app.evaluate(({ dialog, BrowserWindow }) => {
+      dialog.showSaveDialog = async () => {
+        BrowserWindow.getAllWindows()[0].emit('blur');
+        return { canceled: true };
+      };
+    });
+    await go('settings');
+    await win.getByRole('button', { name: '백업 만들기' }).click();
+    await win.waitForTimeout(2200); // longer than the 1.5 s fallback lock
+    assert((await win.locator('.lock-screen').count()) === 0, 'choosing a file locked the window');
+
+    await win.getByRole('radio', { name: '잠그지 않기' }).click();
+    await win.getByRole('radio', { name: '잠그지 않기', checked: true }).waitFor();
+    await mainWin('blur');
+    await win.waitForTimeout(2200);
+    assert((await win.locator('.lock-screen').count()) === 0, 'locked although turned off');
+    await shot('11-leave-lock-setting');
   });
 
   await step('SETTINGS: dark theme, password change', async () => {

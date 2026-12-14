@@ -201,6 +201,17 @@ export default function Settings() {
               <option value={0}>자동으로 잠그지 않음</option>
             </select>
           </SettingRow>
+          <SettingRow label="다른 창으로 가면">
+            <Segmented
+              label="다른 창으로 가면"
+              value={settings.lockOnLeave}
+              onChange={change('lockOnLeave')}
+              options={[
+                { value: true, label: '바로 잠그기' },
+                { value: false, label: '잠그지 않기' },
+              ]}
+            />
+          </SettingRow>
           <SettingRow label="지금 잠그기">
             <button type="button" className="pill" onClick={lockNow}>
               <Icon name="lock" size={14} /> 창 잠그기 <kbd>Ctrl+L</kbd>

@@ -25,8 +25,11 @@ test('settings return defaults, persist valid values and reject unknown ones', (
     autoLockMinutes: 5,
     trashRetentionDays: 30,
     nickname: '',
+    lockOnLeave: true,
   });
   assert.equal(settings.set('theme', 'dark').theme, 'dark');
+  assert.equal(settings.set('lockOnLeave', false).lockOnLeave, false);
+  assert.throws(() => settings.set('lockOnLeave', 'yes'), (e) => e.code === 'VALIDATION');
   assert.equal(settings.set('accent', 'mint').accent, 'mint');
   assert.throws(() => settings.set('accent', 'blue'), (e) => e.code === 'VALIDATION');
   assert.equal(settings.set('autoLockMinutes', 10).autoLockMinutes, 10);

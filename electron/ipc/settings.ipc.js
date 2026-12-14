@@ -10,7 +10,7 @@ const { LATEST_SCHEMA_VERSION } = require('../database/migrations');
 const { AppError, ErrorCodes } = require('../errors');
 const { chromeColors, TITLE_BAR_HEIGHT } = require('../window-colors');
 
-function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger }) {
+function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger, duringDialog = (fn) => fn() }) {
   handle('settings:getAll', () => ctx.settings.getAll());
   handle('settings:set', (key, value) => {
     const all = ctx.settings.set(key, value);
@@ -36,12 +36,14 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
   handle('trash:empty', () => ctx.trash.empty());
 
   handle('backup:create', async () => {
-    const result = await dialog.showSaveDialog(getWindow(), {
-      title: '데이터 백업',
-      defaultPath: path.join(app.getPath('documents'), `retro-desktop-backup-${stamp()}.rpdb`),
-      buttonLabel: '백업 저장',
-      filters: [{ name: '내 메모장 백업', extensions: ['rpdb'] }],
-    });
+    const result = await duringDialog(() =>
+      dialog.showSaveDialog(getWindow(), {
+        title: '데이터 백업',
+        defaultPath: path.join(app.getPath('documents'), `retro-desktop-backup-${stamp()}.rpdb`),
+        buttonLabel: '백업 저장',
+        filters: [{ name: '내 메모장 백업', extensions: ['rpdb'] }],
+      })
+    );
     if (result.canceled || !result.filePath) return { canceled: true };
     let target = result.filePath;
     if (path.extname(target).toLowerCase() !== '.rpdb') target += '.rpdb';
@@ -54,14 +56,16 @@ function registerSettingsIpc(handle, { ctx, paths, getWindow, revealable, logger
   // Restore is two-step: pick + inspect (renderer shows what will be restored), then confirm.
   const pending = new Map();
   handle('backup:pickRestore', async () => {
-    const result = await dialog.showOpenDialog(getWindow(), {
-      title: '복원할 백업 파일 선택',
-      properties: ['openFile'],
-      filters: [
-        { name: '내 메모장 백업', extensions: ['rpdb', 'db', 'sqlite'] },
-        { name: '모든 파일', extensions: ['*'] },
-      ],
-    });
+    const result = await duringDialog(() =>
+      dialog.showOpenDialog(getWindow(), {
+        title: '복원할 백업 파일 선택',
+        properties: ['openFile'],
+        filters: [
+          { name: '내 메모장 백업', extensions: ['rpdb', 'db', 'sqlite'] },
+          { name: '모든 파일', extensions: ['*'] },
+        ],
+      })
+    );
     if (result.canceled || !result.filePaths[0]) return { canceled: true };
     const file = result.filePaths[0];
     const info = backup.inspectBackup(file, { latestVersion: LATEST_SCHEMA_VERSION });

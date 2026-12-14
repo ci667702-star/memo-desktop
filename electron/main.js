@@ -4,7 +4,7 @@
  * Owns the window, the SQLite database and every privileged operation.
  */
 const path = require('node:path');
-const { app, BrowserWindow, Menu, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, powerMonitor, session, shell } = require('electron');
 const { createLogger } = require('./logger');
 const { createContext } = require('./context');
 const { createHandle } = require('./ipc/handle');
@@ -13,6 +13,7 @@ const { registerTodoIpc } = require('./ipc/todo.ipc');
 const { registerDiaryIpc } = require('./ipc/diary.ipc');
 const { registerSettingsIpc } = require('./ipc/settings.ipc');
 const { registerAppIpc, ALLOWED_WHILE_LOCKED } = require('./ipc/app.ipc');
+const { createLeaveLock } = require('./services/leavelock.service');
 const { chromeColors, MIN_SIZE, TITLE_BAR_HEIGHT, ZOOM } = require('./window-colors');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || null;
@@ -37,6 +38,8 @@ const logger = createLogger(paths.logDir);
 let mainWindow = null;
 let ctx = null;
 let trashTimer = null;
+let leaveLock = null;
+let closingAt = 0;
 const revealable = new Set();
 
 if (!app.requestSingleInstanceLock()) {
@@ -71,6 +74,11 @@ function isTrustedSender(event) {
   }
 }
 
+function onLeave(reason) {
+  if (!leaveLock || Date.now() - closingAt < 2000) return;
+  leaveLock.left(reason);
+}
+
 function start() {
   logger.info(`start v${app.getVersion()} (${IS_DEV ? 'dev' : 'prod'})`);
   Menu.setApplicationMenu(null);
@@ -99,7 +107,18 @@ function start() {
     isLocked: () => Boolean(ctx && ctx.appLock && ctx.appLock.isLocked()),
     allowWhileLocked: ALLOWED_WHILE_LOCKED,
   });
-  const deps = { ctx, paths, logger, revealable, getWindow: () => mainWindow };
+  // Leaving the window (another window clicked, minimized, screen locked) locks it at once.
+  leaveLock = createLeaveLock({
+    appLock: ctx.appLock,
+    isEnabled: () => ctx.settings.getAll().lockOnLeave,
+    requestLock: (reason) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:lock-request', { reason });
+    },
+  });
+  powerMonitor.on('lock-screen', () => onLeave('lock-screen'));
+  powerMonitor.on('suspend', () => onLeave('suspend'));
+
+  const deps = { ctx, paths, logger, revealable, getWindow: () => mainWindow, duringDialog: leaveLock.duringDialog };
   registerMemoIpc(handle, deps);
   registerTodoIpc(handle, deps);
   registerDiaryIpc(handle, deps);
@@ -151,7 +170,7 @@ function createWindow() {
   wc.on('render-process-gone', (_e, details) => logger.error(`renderer gone: ${details.reason}`));
   // An editor with unsaved changes holds back close/reload (beforeunload); ask the user here.
   wc.on('will-prevent-unload', (event) => {
-    const choice = dialog.showMessageBoxSync(mainWindow, {
+    const choice = leaveLock.duringDialog(() => dialog.showMessageBoxSync(mainWindow, {
       type: 'warning',
       title: '내 메모장',
       message: '아직 저장되지 않은 내용이 있습니다.',
@@ -160,7 +179,7 @@ function createWindow() {
       defaultId: 1,
       cancelId: 1,
       noLink: true,
-    });
+    }));
     if (choice === 0) event.preventDefault(); // proceed with closing
   });
   // Typing counts as activity, so the idle auto-lock never locks the window mid-sentence.
@@ -173,7 +192,12 @@ function createWindow() {
     });
   }
 
+  mainWindow.on('blur', () => onLeave('blur'));
+  mainWindow.on('minimize', () => onLeave('minimize'));
+  mainWindow.on('hide', () => onLeave('hide'));
+
   mainWindow.on('close', () => {
+    closingAt = Date.now(); // the window losing focus while it closes is not "leaving"
     try {
       ctx.settings.setInternal('windowBounds', { ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() });
     } catch (err) {
@@ -192,6 +216,7 @@ app.on('window-all-closed', () => app.quit());
 
 app.on('will-quit', () => {
   if (trashTimer) clearInterval(trashTimer);
+  if (leaveLock) leaveLock.dispose();
   try {
     if (ctx) ctx.close();
     logger.info('quit');

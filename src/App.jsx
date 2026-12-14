@@ -79,9 +79,13 @@ export default function App() {
       showLocked();
     } catch (err) {
       if (err.code === 'VAULT_NOT_SET') setSetupForLock(true);
+      else if (err.code === 'APP_LOCKED') showLocked(); // the main process got there first
       else notifyError(err);
     }
   }, [showLocked, notifyError]);
+
+  // The window was left (another window clicked, minimized, screen locked): save, then lock.
+  useEffect(() => onBridgeEvent('app:lock-request', () => lockNow()), [lockNow]);
 
   const onUnlocked = useCallback(() => {
     setLocked(false);
